@@ -48,6 +48,44 @@ public sealed class RecoveryLogTests
         Assert.Equal("dev", entry.Fields["version"]);
     }
 
+    /// <summary>
+    /// Verifies webhook completion logging includes safe delivery metadata.
+    /// </summary>
+    [Fact]
+    public void WebhookAlertCompleted_UsesStructuredDeliveryFields()
+    {
+        var logger = new CapturingLogger();
+
+        RecoveryLog.WebhookAlertCompleted(logger, "Bot Check Failure", 2, 204, "success");
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(RecoveryLog.WebhookAlertCompletedEventId, entry.EventId.Id);
+        Assert.Equal("WebhookAlertCompleted", entry.EventId.Name);
+        Assert.Equal("Bot Check Failure", entry.Fields["topic"]);
+        Assert.Equal(2, entry.Fields["attachment_count"]);
+        Assert.Equal(204, entry.Fields["status_code"]);
+        Assert.Equal("success", entry.Fields["outcome"]);
+    }
+
+    /// <summary>
+    /// Verifies webhook failure logging preserves the delivery exception.
+    /// </summary>
+    [Fact]
+    public void WebhookAlertFailed_PreservesException()
+    {
+        var logger = new CapturingLogger();
+        var exception = new InvalidOperationException("delivery failed");
+
+        RecoveryLog.WebhookAlertFailed(logger, "Bot Check Failure", 0, exception);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(RecoveryLog.WebhookAlertFailedEventId, entry.EventId.Id);
+        Assert.Equal("Bot Check Failure", entry.Fields["topic"]);
+        Assert.Equal(0, entry.Fields["attachment_count"]);
+        Assert.Equal("failed", entry.Fields["outcome"]);
+        Assert.Same(exception, entry.Exception);
+    }
+
     private sealed class CapturingLogger : ILogger
     {
         public List<LogEntry> Entries { get; } = [];
