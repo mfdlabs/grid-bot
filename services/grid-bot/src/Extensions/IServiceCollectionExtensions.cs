@@ -170,7 +170,8 @@ public static class IServiceCollectionExtensions
             return new ClientSettingsFactory(
                 vaultClient,
                 provider.GetRequiredService<ILogger>(),
-                clientSettingsOptions
+                clientSettingsOptions,
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory>>()
             );
         });
 

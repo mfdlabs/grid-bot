@@ -18,10 +18,13 @@ using Grid.Bot.Metrics;
 using Grid.Bot.Telemetry;
 
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 
 using Logging;
 
 using Internal;
+
+using CustomLogger = Logging.ILogger;
 
 // Simplify these long ass types
 using Secrets = System.Collections.Generic.IDictionary<string, object>;
@@ -38,7 +41,8 @@ public class ClientSettingsFactory : IClientSettingsFactory
 
     private readonly IOptionsMonitor<ClientSettingsOptions> _options;
     private readonly IVaultClient _client;
-    private readonly ILogger _logger;
+    private readonly CustomLogger _logger;
+    private readonly Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> _structuredLogger;
     private readonly LazyWithRetry<CachedValues> _settingsCacheRefreshAhead;
 
     private static readonly Type[] _supportedTypes = [typeof(string), typeof(bool), typeof(int), typeof(long)];
@@ -59,7 +63,8 @@ public class ClientSettingsFactory : IClientSettingsFactory
     /// class.
     /// </summary>
     /// <param name="client">The <see cref="IVaultClient"/>.</param>
-    /// <param name="logger">The <see cref="ILogger"/>.</param>
+    /// <param name="logger">The <see cref="Logging.ILogger"/>.</param>
+    /// <param name="structuredLogger">The structured logger.</param>
     /// <param name="options">The <see cref="ClientSettingsOptions"/>.</param>
     /// <exception cref="ArgumentNullException">
     /// - <paramref name="client"/> is <see langword="null"/>, only when <see cref="ClientSettingsOptions.ClientSettingsViaVault"/> is <see langword="true"/>.
@@ -72,12 +77,14 @@ public class ClientSettingsFactory : IClientSettingsFactory
     /// less than <see cref="TimeSpan.Zero"/>.</exception>
     public ClientSettingsFactory(
       IVaultClient client,
-      ILogger logger,
-      IOptionsMonitor<ClientSettingsOptions> options
+      CustomLogger logger,
+      IOptionsMonitor<ClientSettingsOptions> options,
+      Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> structuredLogger
     )
     {
         _client = client;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _structuredLogger = structuredLogger ?? throw new ArgumentNullException(nameof(structuredLogger));
         _options = options ?? throw new ArgumentNullException(nameof(options));
 
         var settings = _settings;
@@ -295,6 +302,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
     private async Task<IDictionary<string, Secrets>> DoRefreshAsync(IDictionary<string, Secrets> oldSettings)
     {
         _logger?.Debug("Refreshing settings, FromVault = {0}", _settings.ClientSettingsViaVault);
+        LogRefreshStarted(_structuredLogger, _settings.ClientSettingsViaVault);
 
         var settings = new Dictionary<string, Secrets>();
 
@@ -318,12 +326,14 @@ public class ClientSettingsFactory : IClientSettingsFactory
             }
 
             outcome = MetricOutcomes.Success;
+            LogRefreshCompleted(_structuredLogger, settings.Count, stopwatch.Elapsed, outcome);
 
             return settings;
         }
         catch (VaultApiException ex)
         {
             _logger?.Error(ex);
+            LogRefreshFailed(_structuredLogger, stopwatch.Elapsed, ex);
 
             return settings;
         }
@@ -385,6 +395,9 @@ public class ClientSettingsFactory : IClientSettingsFactory
     /// <inheritdoc cref="IClientSettingsFactory.Refresh"/>
     public void Refresh()
     {
+        _structuredLogger.LogInformation(
+            new EventId(ClientSettingsRefreshRequestedEventId, "ClientSettingsRefreshRequested"),
+            "Client settings refresh requested");
         _settingsCacheRefreshAhead.LazyValue.Refresh();
     }
 
@@ -597,10 +610,12 @@ public class ClientSettingsFactory : IClientSettingsFactory
         try
         {
             DoCommit(application, settings, metadata);
+            LogWriteCompleted(_structuredLogger, application, settings.Count);
         }
         catch (Exception ex)
         {
             _logger.Error(ex);
+            LogWriteFailed(_structuredLogger, application, settings.Count, ex);
 
             throw;
         }
@@ -628,7 +643,12 @@ public class ClientSettingsFactory : IClientSettingsFactory
         var data = GetSettingsForApplication(application, false) ?? new Dictionary<string, object>();
         data[setting] = value;
 
-        _logger?.Debug("Setting '{0}' for application '{1}' to '{2}'", setting, application, value);
+        _structuredLogger.LogDebug(
+            new EventId(ClientSettingsValueUpdateEventId, "ClientSettingsValueUpdate"),
+            "Client setting update requested for {application}; setting: {setting}; value_type: {value_type}",
+            application,
+            setting,
+            typeof(T).Name);
 
         WriteSettingsForApplication(application, data);
     }
@@ -651,4 +671,67 @@ public class ClientSettingsFactory : IClientSettingsFactory
                 throw new ArgumentException(string.Format("'{0}' is not a supported type!", settingType), nameof(settingType));
         }
     }
+
+    internal const int ClientSettingsRefreshRequestedEventId = 1700;
+        internal const int ClientSettingsRefreshStartedEventId = 1701;
+        internal const int ClientSettingsRefreshCompletedEventId = 1702;
+        internal const int ClientSettingsRefreshFailedEventId = 1703;
+        internal const int ClientSettingsWriteCompletedEventId = 1704;
+        internal const int ClientSettingsWriteFailedEventId = 1705;
+        internal const int ClientSettingsValueUpdateEventId = 1706;
+
+        internal static void LogRefreshStarted(
+            Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> logger,
+            bool fromVault)
+            => logger.LogInformation(
+                new EventId(ClientSettingsRefreshStartedEventId, "ClientSettingsRefreshStarted"),
+                "Client settings refresh started; from_vault: {from_vault}",
+                fromVault);
+
+        internal static void LogRefreshCompleted(
+            Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> logger,
+            int applicationCount,
+            TimeSpan duration,
+            string outcome)
+            => logger.LogInformation(
+                new EventId(ClientSettingsRefreshCompletedEventId, "ClientSettingsRefreshCompleted"),
+                "Client settings refresh completed; application_count: {application_count}; duration_ms: {duration_ms}; outcome: {outcome}",
+                applicationCount,
+                (long)duration.TotalMilliseconds,
+                outcome);
+
+        internal static void LogRefreshFailed(
+            Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> logger,
+            TimeSpan duration,
+            Exception exception)
+            => logger.LogError(
+                new EventId(ClientSettingsRefreshFailedEventId, "ClientSettingsRefreshFailed"),
+                exception,
+                "Client settings refresh failed; duration_ms: {duration_ms}; outcome: {outcome}",
+                (long)duration.TotalMilliseconds,
+                "failure");
+
+        internal static void LogWriteCompleted(
+            Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> logger,
+            string application,
+            int settingCount)
+            => logger.LogInformation(
+                new EventId(ClientSettingsWriteCompletedEventId, "ClientSettingsWriteCompleted"),
+                "Client settings write completed for {application}; setting_count: {setting_count}; outcome: {outcome}",
+                application,
+                settingCount,
+                "success");
+
+        internal static void LogWriteFailed(
+            Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> logger,
+            string application,
+            int settingCount,
+            Exception exception)
+            => logger.LogError(
+                new EventId(ClientSettingsWriteFailedEventId, "ClientSettingsWriteFailed"),
+                exception,
+                "Client settings write failed for {application}; setting_count: {setting_count}; outcome: {outcome}",
+                application,
+                settingCount,
+                "failure");
 }
