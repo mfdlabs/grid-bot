@@ -15,9 +15,10 @@ using IMLoggerProvider = Microsoft.Extensions.Logging.ILoggerProvider;
 public class MicrosoftLoggerProvider(ILogger logger) : IMLoggerProvider
 {
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly MicrosoftLogger.ScopeProvider _scopeProvider = new();
 
     /// <inheritdoc cref="IMLoggerProvider.CreateLogger(string)"/>
-    public IMLogger CreateLogger(string categoryName) => new MicrosoftLogger(_logger);
+    public IMLogger CreateLogger(string categoryName) => new MicrosoftLogger(_logger, categoryName, _scopeProvider);
 
     /// <inheritdoc cref="IDisposable.Dispose"/>
     public void Dispose() { }
