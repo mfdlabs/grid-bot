@@ -16,6 +16,65 @@ using Grid.Bot.Events;
 public sealed class CommandExecutionLoggingTests
 {
     /// <summary>
+    /// Verifies that rejected text commands include the rejection reason and duration.
+    /// </summary>
+    [Fact]
+    public void OnMessage_LogsStructuredRejection()
+    {
+        var logger = new CapturingLogger<Grid.Bot.Events.OnMessage>();
+
+        Grid.Bot.Events.OnMessage.LogRejected(logger, "status", "maintenance", 11, 22, "33", 4);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal(Grid.Bot.Events.OnMessage.CommandRejectedEventId, entry.EventId.Id);
+        Assert.Equal("CommandRejected", entry.EventId.Name);
+        Assert.Equal("status", entry.Fields["command_name"]);
+        Assert.Equal("rejected", entry.Fields["outcome"]);
+        Assert.Equal("maintenance", entry.Fields["rejection_reason"]);
+        Assert.Equal(4L, entry.Fields["duration_ms"]);
+        Assert.Equal("33", entry.Fields["discord_guild_id"]);
+    }
+
+    /// <summary>
+    /// Verifies that failed text commands retain the exception and lifecycle fields.
+    /// </summary>
+    [Fact]
+    public void OnMessage_LogsStructuredFailure()
+    {
+        var logger = new CapturingLogger<Grid.Bot.Events.OnMessage>();
+        var exception = new InvalidOperationException("failed");
+
+        Grid.Bot.Events.OnMessage.LogFailure(logger, "status", "exception", 11, 22, "DM", 8, exception);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Equal(Grid.Bot.Events.OnMessage.CommandFailedEventId, entry.EventId.Id);
+        Assert.Equal("exception", entry.Fields["outcome"]);
+        Assert.Equal(8L, entry.Fields["duration_ms"]);
+        Assert.Same(exception, entry.Exception);
+    }
+
+    /// <summary>
+    /// Verifies that completed text commands include identifiers and duration.
+    /// </summary>
+    [Fact]
+    public void OnMessage_LogsStructuredCompletion()
+    {
+        var logger = new CapturingLogger<Grid.Bot.Events.OnMessage>();
+
+        Grid.Bot.Events.OnMessage.LogCompletion(logger, "status", "success", 11, 22, "33", 12);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Equal(Grid.Bot.Events.OnMessage.CommandCompletedEventId, entry.EventId.Id);
+        Assert.Equal("success", entry.Fields["outcome"]);
+        Assert.Equal((ulong)11, entry.Fields["discord_user_id"]);
+        Assert.Equal((ulong)22, entry.Fields["discord_channel_id"]);
+        Assert.Equal(12L, entry.Fields["duration_ms"]);
+    }
+
+    /// <summary>
     /// Verifies that text command completion fields are logged.
     /// </summary>
     [Fact]
@@ -100,14 +159,15 @@ public sealed class CommandExecutionLoggingTests
                     .ToDictionary(pair => pair.Key, pair => pair.Value)
                 : new Dictionary<string, object>();
 
-            Entries.Add(new LogEntry(logLevel, eventId, fields));
+            Entries.Add(new LogEntry(logLevel, eventId, fields, exception));
         }
     }
 
     private sealed record LogEntry(
         LogLevel Level,
         EventId EventId,
-        Dictionary<string, object> Fields);
+        Dictionary<string, object> Fields,
+        Exception Exception);
 
     private sealed class NullScope : IDisposable
     {
