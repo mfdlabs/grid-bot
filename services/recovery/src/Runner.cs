@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using Discord;
 using Discord.WebSocket;
@@ -17,6 +18,7 @@ using Discord.WebSocket;
 using Grpc.Net.Client;
 
 using Logging;
+using ILogger = Logging.ILogger;
 
 using V1;
 using Events;
@@ -24,6 +26,8 @@ using Prometheus;
 
 internal static class Runner
 {
+    private sealed class RunnerLoggingCategory { }
+
 #if DEBUG
     private const string _debugMode = "WARNING: RUNNING IN DEBUG MODE, THIS CAN POTENTIALLY LEAK MORE INFORMATION " +
                                      "THAN NEEDED, PLEASE RUN THIS ON RELEASE FOR PRODUCTION SCENARIOS.";
@@ -68,6 +72,7 @@ internal static class Runner
         );
 
         services.AddSingleton<ILogger>(logger);
+        services.AddLogging(builder => builder.AddProvider(new RecoveryLoggerProvider(logger)));
 
         var informationalVersion = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
 
@@ -100,16 +105,21 @@ internal static class Runner
         // Http Client Factory
         services.AddHttpClient();
 
-        services.AddSingleton(_ => GetGridBotClient(settings));
+        services.AddSingleton(serviceProvider => GetGridBotClient(
+            settings,
+            serviceProvider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RunnerLoggingCategory>>()));
         services.AddSingleton<BotCheckWorker>();
 
         return services.BuildServiceProvider();
     }
 
-    private static GridBotAPI.GridBotAPIClient GetGridBotClient(RecoveryOptions settings)
+    private static GridBotAPI.GridBotAPIClient GetGridBotClient(RecoveryOptions settings, Microsoft.Extensions.Logging.ILogger logger)
     {
         if (settings.StandaloneMode)
+        {
+            RecoveryLog.GrpcClientConfigured(logger, "standalone", false, "standalone");
             return null;
+        }
 
         GrpcChannel channel;
 
@@ -130,10 +140,18 @@ internal static class Runner
             System.AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
         }
 
+        RecoveryLog.GrpcClientConfigured(
+            logger,
+            settings.GridBotEndpoint,
+            settings.GridBotEndpoint.StartsWith("https"),
+            "configured");
         return new GridBotAPI.GridBotAPIClient(channel);
     }
 
-    private static RecoveryOptions GetValidatedOptions(IServiceProvider services, ILogger logger)
+    private static RecoveryOptions GetValidatedOptions(
+        IServiceProvider services,
+        ILogger logger,
+        Microsoft.Extensions.Logging.ILogger typedLogger)
     {
         try
         {
@@ -144,7 +162,10 @@ internal static class Runner
             Logger.ConcurrentLoggingEnabled = false; // To ensure all log points are flushed before exiting
 
             foreach (var failure in e.Failures)
+            {
                 logger.Error("Invalid configuration: {0}", failure);
+                RecoveryLog.ConfigurationInvalid(typedLogger, failure);
+            }
 
             Environment.Exit(1);
             throw;
@@ -155,7 +176,12 @@ internal static class Runner
     {
         var services = InitializeServices();
         var logger = services.GetRequiredService<ILogger>();
-        var settings = GetValidatedOptions(services, logger);
+        var typedLogger = services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RunnerLoggingCategory>>();
+        var settings = GetValidatedOptions(services, logger, typedLogger);
+        RecoveryLog.RunnerStartup(
+            typedLogger,
+            settings.StandaloneMode ? "standalone" : "monitored",
+            Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown");
 
 #if DEBUG
         logger.Warning(_debugMode);
@@ -170,6 +196,7 @@ internal static class Runner
         catch (Exception e)
         {
             logger.Warning("Failed to start metrics server: {0}", e.Message);
+            RecoveryLog.MetricsServerFailed(typedLogger, settings.MetricsServerPort, e);
         }
 
         if (settings.StandaloneMode)

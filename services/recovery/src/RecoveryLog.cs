@@ -1,0 +1,69 @@
+namespace Grid.Bot;
+
+using System;
+
+using Microsoft.Extensions.Logging;
+
+internal static class RecoveryLog
+{
+    internal const int BotStartEventId = 1200;
+    internal const int BotStopEventId = 1201;
+    internal const int RunnerStartupEventId = 1210;
+    internal const int ConfigurationInvalidEventId = 1211;
+    internal const int MetricsServerEventId = 1212;
+    internal const int GrpcClientEventId = 1213;
+
+    internal static void BotStart(ILogger logger, string outcome, TimeSpan duration, Exception exception = null)
+        => logger.Log(
+            exception is null ? LogLevel.Information : LogLevel.Error,
+            new EventId(BotStartEventId, "BotStart"),
+            exception,
+            "Bot start {operation} {outcome} {duration_ms}",
+            "start",
+            outcome,
+            (long)duration.TotalMilliseconds);
+
+    internal static void BotStop(ILogger logger, string outcome, TimeSpan duration, Exception exception = null)
+        => logger.Log(
+            exception is null ? LogLevel.Information : LogLevel.Error,
+            new EventId(BotStopEventId, "BotStop"),
+            exception,
+            "Bot stop {operation} {outcome} {duration_ms}",
+            "stop",
+            outcome,
+            (long)duration.TotalMilliseconds);
+
+    internal static void RunnerStartup(ILogger logger, string mode, string version)
+        => logger.Log(
+            LogLevel.Information,
+            new EventId(RunnerStartupEventId, "RunnerStartup"),
+            "Recovery runner starting {mode} {version}",
+            mode,
+            version);
+
+    internal static void ConfigurationInvalid(ILogger logger, string failure, Exception exception = null)
+        => logger.Log(
+            LogLevel.Error,
+            new EventId(ConfigurationInvalidEventId, "ConfigurationInvalid"),
+            exception,
+            "Recovery configuration invalid {failure}",
+            failure);
+
+    internal static void MetricsServerFailed(ILogger logger, int port, Exception exception)
+        => logger.Log(
+            LogLevel.Warning,
+            new EventId(MetricsServerEventId, "MetricsServer"),
+            exception,
+            "Metrics server failed to start {port} {outcome}",
+            port,
+            "failed");
+
+    internal static void GrpcClientConfigured(ILogger logger, string endpoint, bool tls, string mode)
+        => logger.Log(
+            LogLevel.Information,
+            new EventId(GrpcClientEventId, "GrpcClientConfigured"),
+            "gRPC client configured {endpoint} {tls_enabled} {mode}",
+            endpoint,
+            tls,
+            mode);
+}
