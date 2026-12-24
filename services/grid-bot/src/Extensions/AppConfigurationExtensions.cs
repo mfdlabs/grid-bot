@@ -68,11 +68,11 @@ public static class AppConfigurationExtensions
         var environment = new ConfigurationBuilder().AddEnvironmentVariables().Build();
 
         services.AddSingleton<IConfiguration>(configuration);
-        services.AddSingleton<ISettingsWriter>(new SettingsWriter(
+        services.AddSingleton<ISettingsWriter>(provider => new SettingsWriter(
             vaultClient,
             EnvironmentDataProvider.VaultMountPath,
             runtime.Provider,
-            Logger.Singleton
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SettingsWriter>>()
         ));
 
         void AddOptions<T>(string section) where T : class
