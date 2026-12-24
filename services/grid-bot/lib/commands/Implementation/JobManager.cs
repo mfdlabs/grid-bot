@@ -4,6 +4,8 @@ using System;
 using System.Diagnostics;
 using System.Collections.Generic;
 
+using Microsoft.Extensions.Logging;
+
 using Client;
 
 using Grid.Bot.Metrics;
@@ -88,15 +90,23 @@ public class NoopJobManager : IJobManager
 public class JobManager : IJobManager
 {
     private readonly IJobManagerGridServer _jobManager;
+    private readonly ILogger<JobManager> _logger;
+
+    internal const int GridJobAcquiredEventId = 1200;
+    internal const int GridJobClosedEventId = 1201;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JobManager"/> class.
     /// </summary>
     /// <param name="jobManager">The <see cref="IJobManagerGridServer"/></param>
-    /// <exception cref="ArgumentNullException"><paramref name="jobManager"/> cannot be null.</exception>
-    public JobManager(IJobManagerGridServer jobManager)
+    /// <param name="logger">The logger.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="jobManager"/> or <paramref name="logger"/> cannot be null.
+    /// </exception>
+    public JobManager(IJobManagerGridServer jobManager, ILogger<JobManager> logger)
     {
         _jobManager = jobManager ?? throw new ArgumentNullException(nameof(jobManager));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         // Create each rejection reason's series at zero, so the first rejection is counted by increase().
         foreach (var reason in Enum.GetValues<JobRejectionReason>())
@@ -154,6 +164,8 @@ public class JobManager : IJobManager
     {
         var stopwatch = Stopwatch.StartNew();
         var outcome = MetricOutcomes.Exception;
+        JobRejectionReason? rejectionReason = null;
+        Exception exception = null;
 
         using var activity = GridBotTelemetry.Source.StartActivity(GridBotTelemetry.Spans.GridJobAcquire);
         activity?.SetTag(GridBotTelemetry.Tags.GridJobId, job.Id);
@@ -161,8 +173,9 @@ public class JobManager : IJobManager
         try
         {
             var result = _jobManager.NewJob(job, expirationInSeconds, waitForReadyInstance, addToActiveJobs);
+            rejectionReason = result.rejectionReason;
 
-            if (result.rejectionReason is { } reason)
+            if (rejectionReason is { } reason)
             {
                 outcome = MetricOutcomes.Rejected;
 
@@ -177,11 +190,27 @@ public class JobManager : IJobManager
 
             return result;
         }
+        catch (Exception caughtException)
+        {
+            outcome = MetricOutcomes.Exception;
+            exception = caughtException;
+            throw;
+        }
         finally
         {
             activity.SetOutcome(outcome);
 
-            GridBotMetrics.GridJobs.AcquireDuration.WithLabels(outcome).Observe(stopwatch.Elapsed.TotalSeconds);
+            var duration = stopwatch.Elapsed;
+            GridBotMetrics.GridJobs.AcquireDuration.WithLabels(outcome).Observe(duration.TotalSeconds);
+            LogAcquire(
+                _logger,
+                job.Id,
+                outcome,
+                rejectionReason?.ToString(),
+                waitForReadyInstance,
+                addToActiveJobs,
+                duration,
+                exception);
         }
     }
 
@@ -191,10 +220,66 @@ public class JobManager : IJobManager
     /// <inheritdoc cref="IJobManager.CloseJob(IJob, bool)"/>
     public void CloseJob(IJob job, bool removeFromActiveJobs = true)
     {
+        var stopwatch = Stopwatch.StartNew();
         GridBotMetrics.GridJobs.Closed.WithLabels(removeFromActiveJobs ? "true" : "false").Inc();
 
-        _jobManager.CloseJob(job, removeFromActiveJobs);
+        try
+        {
+            _jobManager.CloseJob(job, removeFromActiveJobs);
+            LogClose(_logger, job?.Id, MetricOutcomes.Success, removeFromActiveJobs, stopwatch.Elapsed);
+        }
+        catch (Exception exception)
+        {
+            LogClose(_logger, job?.Id, MetricOutcomes.Exception, removeFromActiveJobs, stopwatch.Elapsed, exception);
+            throw;
+        }
     }
+
+    internal static void LogAcquire(
+        ILogger logger,
+        string jobId,
+        string outcome,
+        string rejectionReason,
+        bool waitForReadyInstance,
+        bool addToActiveJobs,
+        TimeSpan duration,
+        Exception exception = null)
+    {
+        var level = outcome == MetricOutcomes.Exception
+            ? LogLevel.Error
+            : outcome == MetricOutcomes.Rejected
+                ? LogLevel.Warning
+                : LogLevel.Information;
+
+        logger.Log(
+            level,
+            new EventId(GridJobAcquiredEventId, "GridJobAcquired"),
+            exception,
+            "Grid job acquired {grid_job_id} {outcome} {rejection_reason} {wait_for_ready_instance} {add_to_active_jobs} {duration_ms}",
+            jobId,
+            outcome,
+            rejectionReason,
+            waitForReadyInstance,
+            addToActiveJobs,
+            (long)duration.TotalMilliseconds);
+    }
+
+    internal static void LogClose(
+        ILogger logger,
+        string jobId,
+        string outcome,
+        bool removeFromActiveJobs,
+        TimeSpan duration,
+        Exception exception = null)
+        => logger.Log(
+            outcome == MetricOutcomes.Exception ? LogLevel.Error : LogLevel.Information,
+            new EventId(GridJobClosedEventId, "GridJobClosed"),
+            exception,
+            "Grid job closed {grid_job_id} {outcome} {remove_from_active_jobs} {duration_ms}",
+            jobId,
+            outcome,
+            removeFromActiveJobs,
+            (long)duration.TotalMilliseconds);
 
     /// <inheritdoc cref="IJobManager.GetVersion"/>
     public string GetVersion() => _jobManager.GetVersion();
