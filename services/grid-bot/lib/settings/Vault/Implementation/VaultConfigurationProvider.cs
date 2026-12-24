@@ -42,7 +42,21 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
     }
 
     /// <inheritdoc cref="ConfigurationProvider.Load"/>
-    public override void Load() => Data = ReadAll(throwOnError: !_source.Optional);
+    public override void Load()
+    {
+        _source.Logger?.Information(
+            "Vault configuration load started; mount={0}, secret_count={1}, optional={2}",
+            _source.Mount,
+            _source.Secrets.Count,
+            _source.Optional);
+
+        Data = ReadAll(throwOnError: !_source.Optional);
+
+        _source.Logger?.Information(
+            "Vault configuration load completed; mount={0}, key_count={1}, outcome=loaded",
+            _source.Mount,
+            Data.Count);
+    }
 
     private void Reload()
     {
@@ -52,14 +66,29 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
         {
             var data = ReadAll(throwOnError: false);
 
-            if (SameAs(data)) return;
+            if (SameAs(data))
+            {
+                _source.Logger?.Verbose(
+                    "Vault configuration refresh completed; mount={0}, key_count={1}, outcome=unchanged",
+                    _source.Mount,
+                    data.Count);
+
+                return;
+            }
 
             Data = data;
             OnReload();
+
+            _source.Logger?.Information(
+                "Vault configuration refresh completed; mount={0}, key_count={1}, outcome=updated",
+                _source.Mount,
+                data.Count);
         }
         catch (Exception ex)
         {
-            _source.Logger?.Error("VaultConfigurationProvider: Failed to refresh: {0}", ex.Message);
+            _source.Logger?.Error(
+                ex,
+                $"Vault configuration refresh failed; mount={_source.Mount}, outcome=retained");
         }
     }
 
@@ -93,7 +122,9 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
             {
                 if (throwOnError) throw;
 
-                _source.Logger?.Warning("VaultConfigurationProvider: Failed to read '{0}/{1}': {2}", _source.Mount, path, ex.Message);
+                _source.Logger?.Error(
+                    ex,
+                    $"Vault configuration secret read failed; mount={_source.Mount}, path={path}, outcome=retained");
 
                 // A failing path keeps its last known good values.
                 values = _lastValues[i] ?? [];
