@@ -86,6 +86,55 @@ public sealed class RecoveryLogTests
         Assert.Same(exception, entry.Exception);
     }
 
+    /// <summary>
+    /// Verifies Discord event logging captures source, severity, and filtering.
+    /// </summary>
+    [Fact]
+    public void DiscordEventReceived_UsesStructuredFields()
+    {
+        var logger = new CapturingLogger();
+
+        RecoveryLog.DiscordEventReceived(logger, "Warning", "Gateway", true);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(RecoveryLog.DiscordEventReceivedEventId, entry.EventId.Id);
+        Assert.Equal("Warning", entry.Fields["severity"]);
+        Assert.Equal("Gateway", entry.Fields["source"]);
+        Assert.Equal(true, entry.Fields["ignored"]);
+    }
+
+    /// <summary>
+    /// Verifies rejected command logging preserves only the command identifier.
+    /// </summary>
+    [Fact]
+    public void RecoveryCommandRejected_UsesCommandField()
+    {
+        var logger = new CapturingLogger();
+
+        RecoveryLog.RecoveryCommandRejected(logger, "status");
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(RecoveryLog.RecoveryCommandRejectedEventId, entry.EventId.Id);
+        Assert.Equal("status", entry.Fields["command"]);
+        Assert.Equal("maintenance", entry.Fields["outcome"]);
+    }
+
+    /// <summary>
+    /// Verifies shard readiness logging distinguishes the first ready event.
+    /// </summary>
+    [Fact]
+    public void RecoveryShardReady_UsesShardAndFirstReadyFields()
+    {
+        var logger = new CapturingLogger();
+
+        RecoveryLog.RecoveryShardReady(logger, 3, true);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(RecoveryLog.RecoveryShardReadyEventId, entry.EventId.Id);
+        Assert.Equal((ulong)3, entry.Fields["shard_id"]);
+        Assert.Equal(true, entry.Fields["first_ready"]);
+    }
+
     private sealed class CapturingLogger : ILogger
     {
         public List<LogEntry> Entries { get; } = [];
