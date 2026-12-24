@@ -31,6 +31,8 @@ using Grid.Bot.Metrics;
 using Grid.Bot.Telemetry;
 
 using Microsoft.Extensions.Options;
+using StructuredEventId = Microsoft.Extensions.Logging.EventId;
+using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 using Logging;
 
@@ -57,6 +59,10 @@ using InteractionModuleBase = Discord.Interactions.InteractionModuleBase;
 /// </summary>
 public partial class ExecuteScript
 {
+    internal const int ScriptRejectedEventId = 1300;
+    internal const int ScriptFailedEventId = 1301;
+    internal const int ScriptCompletedEventId = 1302;
+
     /// <summary>
     /// Represents the metadata returned by the lua-vm script.
     /// </summary>
@@ -100,6 +106,7 @@ public partial class ExecuteScript
 
 
     private readonly ILogger _logger;
+    private readonly Microsoft.Extensions.Logging.ILogger<ExecuteScript> _structuredLogger;
 
     private readonly IOptionsMonitor<GridOptions> _gridOptions;
 
@@ -156,7 +163,8 @@ public partial class ExecuteScript
     /// <summary>
     /// Construct a new instance of <see cref="ExecuteScript"/>.
     /// </summary>
-    /// <param name="logger">The <see cref="ILogger"/>.</param>
+    /// <param name="logger">The <see cref="Logging.ILogger"/>.</param>
+    /// <param name="structuredLogger">The structured lifecycle logger.</param>
     /// <param name="gridOptions">The <see cref="GridOptions"/>.</param>
     /// <param name="scriptsOptions">The <see cref="ScriptsOptions"/>.</param>
     /// <param name="rateLimiterRegistry">The <see cref="IRateLimiterRegistry"/>.</param>
@@ -169,6 +177,7 @@ public partial class ExecuteScript
     /// <param name="settingsWriter">The <see cref="ISettingsWriter"/>.</param>
     /// <exception cref="ArgumentNullException">
     /// - <paramref name="logger"/> cannot be null.
+    /// - <paramref name="structuredLogger"/> cannot be null.
     /// - <paramref name="gridOptions"/> cannot be null.
     /// - <paramref name="scriptsOptions"/> cannot be null.
     /// - <paramref name="rateLimiterRegistry"/> cannot be null.
@@ -182,6 +191,7 @@ public partial class ExecuteScript
     /// </exception>
     public ExecuteScript(
         ILogger logger,
+        Microsoft.Extensions.Logging.ILogger<ExecuteScript> structuredLogger,
         IOptionsMonitor<GridOptions> gridOptions,
         IOptionsMonitor<ScriptsOptions> scriptsOptions,
         IRateLimiterRegistry rateLimiterRegistry,
@@ -195,6 +205,7 @@ public partial class ExecuteScript
     )
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _structuredLogger = structuredLogger ?? throw new ArgumentNullException(nameof(structuredLogger));
         _gridOptions = gridOptions ?? throw new ArgumentNullException(nameof(gridOptions));
         _scriptsOptions = scriptsOptions ?? throw new ArgumentNullException(nameof(scriptsOptions));
         _rateLimiterRegistry = rateLimiterRegistry ?? throw new ArgumentNullException(nameof(rateLimiterRegistry));
@@ -480,7 +491,7 @@ public partial class ExecuteScript
         );
     }
 
-    private async Task LogScriptAsync(string script, IUnifiedCommandContext context)
+    private async Task LogScriptAsync(string script, IUnifiedCommandContext context, ExecutionRecord record)
     {
         if (string.IsNullOrWhiteSpace(script)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(script));
         ArgumentNullException.ThrowIfNull(context, nameof(context));
@@ -519,6 +530,7 @@ public partial class ExecuteScript
 
         // Get a SHA256 hash of the script (hex)
         var scriptHash = string.Join("", SHA256.HashData(Encoding.UTF8.GetBytes(script)).Select(b => b.ToString("x2")));
+        record.ScriptHash = scriptHash;
         var content = $"""
                 **User:** {userInfo}
                 **Guild:** {guildInfo}
@@ -599,11 +611,23 @@ public partial class ExecuteScript
                 case RateLimitScope.Global:
                     GridBotMetrics.Requests.FloodCheckRejections.WithLabels(MetricLabelValues.Feature.Script, MetricLabelValues.FloodScope.Global).Inc();
                     GridBotMetrics.Scripts.Executions.WithLabels(MetricOutcomes.Rejected).Inc();
+                    LogRejected(
+                        _structuredLogger,
+                        GetSource(context),
+                        GetContextType(context),
+                        "global_rate_limit",
+                        TimeSpan.Zero);
 
                     return Task.FromException(new ApplicationException("Too many people are using this command at once, please wait a few moments and try again."));
                 case RateLimitScope.PerUser:
                     GridBotMetrics.Requests.FloodCheckRejections.WithLabels(MetricLabelValues.Feature.Script, MetricLabelValues.FloodScope.PerUser).Inc();
                     GridBotMetrics.Scripts.Executions.WithLabels(MetricOutcomes.Rejected).Inc();
+                    LogRejected(
+                        _structuredLogger,
+                        GetSource(context),
+                        GetContextType(context),
+                        "per_user_rate_limit",
+                        TimeSpan.Zero);
 
                     return Task.FromException(new ApplicationException("You are sending execute commands too quickly, please wait a few moments and try again."));
             }
@@ -620,7 +644,7 @@ public partial class ExecuteScript
     /// <param name="script">The script to execute.</param>
     public async Task DoExecuteScriptAsync(IUnifiedCommandContext context, IAttachment file = null, string script = "")
     {
-        var record = new ExecutionRecord();
+        var record = new ExecutionRecord(GetSource(context), GetContextType(context));
         var stopwatch = Stopwatch.StartNew();
 
         using var inFlight = GridBotMetrics.Scripts.InFlight.TrackInProgress();
@@ -630,9 +654,10 @@ public partial class ExecuteScript
         {
             await DoExecuteScriptCoreAsync(context, file, script, record).ConfigureAwait(false);
         }
-        catch
+        catch (Exception exception)
         {
             record.Outcome = MetricOutcomes.Exception;
+            record.Exception = exception;
 
             throw;
         }
@@ -642,6 +667,19 @@ public partial class ExecuteScript
 
             GridBotMetrics.Scripts.Executions.WithLabels(record.Outcome).Inc();
             GridBotMetrics.Scripts.Duration.WithLabels(record.Outcome).Observe(stopwatch.Elapsed.TotalSeconds);
+
+            if (record.Exception is not null)
+            {
+                LogFailed(_structuredLogger, record, stopwatch.Elapsed);
+            }
+            else if (record.RejectionReason is not null)
+            {
+                LogRejected(_structuredLogger, record, stopwatch.Elapsed);
+            }
+            else
+            {
+                LogCompleted(_structuredLogger, record, stopwatch.Elapsed);
+            }
         }
     }
 
@@ -650,7 +688,18 @@ public partial class ExecuteScript
     /// </summary>
     private sealed class ExecutionRecord
     {
+        public ExecutionRecord(string source, string contextType)
+        {
+            Source = source;
+            ContextType = contextType;
+        }
+
         public string Outcome { get; set; } = MetricOutcomes.UserError;
+        public string Source { get; }
+        public string ContextType { get; }
+        public string RejectionReason { get; set; }
+        public string ScriptHash { get; set; }
+        public Exception Exception { get; set; }
     }
 
     private async Task DoExecuteScriptCoreAsync(IUnifiedCommandContext context, IAttachment file, string script, ExecutionRecord record)
@@ -659,6 +708,7 @@ public partial class ExecuteScript
         {
             if (file is null)
             {
+                record.RejectionReason = "missing_input";
                 await context.RespondAsync("The command must include text or a file attachment!").ConfigureAwait(false);
 
                 return;
@@ -666,6 +716,7 @@ public partial class ExecuteScript
 
             if (!file.Filename.EndsWith(".lua"))
             {
+                record.RejectionReason = "invalid_file_extension";
                 await context.RespondAsync("The file must be a .lua file.").ConfigureAwait(false);
 
                 return;
@@ -675,6 +726,7 @@ public partial class ExecuteScript
 
             if (file.Size / 1000 > maxSize)
             {
+                record.RejectionReason = "file_too_large";
                 await context.RespondAsync($"The input attachment ({file.Filename}) cannot be larger than {maxSize} KiB!").ConfigureAwait(false);
 
                 return;
@@ -689,6 +741,7 @@ public partial class ExecuteScript
 
         if (string.IsNullOrEmpty(script))
         {
+            record.RejectionReason = "no_content";
             GridBotMetrics.Scripts.RejectedInputs.WithLabels(MetricLabelValues.ScriptRejectedInput.NoContent).Inc();
 
             await LuaErrorAsync(context, "There must be content within a code block!");
@@ -700,10 +753,11 @@ public partial class ExecuteScript
 
         var originalScript = script;
 
-        await GridBotTelemetry.RunAsync(GridBotTelemetry.Spans.ScriptLog, () => LogScriptAsync(script, context));
+        await GridBotTelemetry.RunAsync(GridBotTelemetry.Spans.ScriptLog, () => LogScriptAsync(script, context, record));
 
         if (ContainsUnicode(script))
         {
+            record.RejectionReason = "unicode";
             GridBotMetrics.Scripts.RejectedInputs.WithLabels(MetricLabelValues.ScriptRejectedInput.Unicode).Inc();
 
             await LuaErrorAsync(context, "Scripts can only contain ASCII characters!");
@@ -712,7 +766,10 @@ public partial class ExecuteScript
         }
 
         if (!await ParseLuaAsync(context, script))
+        {
+            record.RejectionReason = "syntax_error";
             return;
+        }
 
         var scriptId = Guid.NewGuid().ToString();
         var filesafeScriptId = scriptId.Replace("-", "");
@@ -756,6 +813,7 @@ public partial class ExecuteScript
             if (rejectionReason != null)
             {
                 record.Outcome = MetricOutcomes.Rejected;
+                record.RejectionReason = rejectionReason.ToString();
 
                 _logger.Error("The job was rejected: {0}", rejectionReason);
 
@@ -854,6 +912,7 @@ public partial class ExecuteScript
             GridBotMetrics.Scripts.UnexpectedExceptions.WithLabels(ex.GetType().ToString()).Inc();
 
             record.Outcome = MetricOutcomes.Exception;
+            record.Exception = ex;
 
             if (ex is not Discord.Net.HttpException)
                 await AlertForSystem(context, script, originalScript, scriptId, scriptName, ex);
@@ -887,7 +946,104 @@ public partial class ExecuteScript
 #endif
         }
     }
-}
+
+    internal static string GetSource(IUnifiedCommandContext context)
+        => context?.IsInteraction == true ? "interaction" : "command";
+
+    internal static string GetContextType(IUnifiedCommandContext context)
+        => context?.GetType().Name ?? "null";
+
+    internal static void LogRejected(
+        Microsoft.Extensions.Logging.ILogger logger,
+        string source,
+        string contextType,
+        string rejectionReason,
+        TimeSpan duration,
+        string scriptHash = null)
+    {
+        var fields = CreateLifecycleFields(MetricOutcomes.Rejected, source, contextType, duration, scriptHash);
+        fields.Add(new("rejection_reason", rejectionReason));
+
+        logger.Log(
+            StructuredLogLevel.Warning,
+            new StructuredEventId(ScriptRejectedEventId, "ScriptRejected"),
+            fields,
+            null,
+            static (_, _) => "Script rejected");
+    }
+
+    private static void LogRejected(
+        Microsoft.Extensions.Logging.ILogger logger,
+        ExecutionRecord record,
+        TimeSpan duration)
+        => LogRejected(logger, record.Source, record.ContextType, record.RejectionReason, duration, record.ScriptHash);
+
+    internal static void LogFailed(
+        Microsoft.Extensions.Logging.ILogger logger,
+        string source,
+        string contextType,
+        string outcome,
+        TimeSpan duration,
+        Exception exception,
+        string scriptHash = null)
+    {
+        logger.Log(
+            StructuredLogLevel.Error,
+            new StructuredEventId(ScriptFailedEventId, "ScriptFailed"),
+            CreateLifecycleFields(outcome, source, contextType, duration, scriptHash),
+            exception,
+            static (_, _) => "Script failed");
+    }
+
+    private static void LogFailed(
+        Microsoft.Extensions.Logging.ILogger logger,
+        ExecutionRecord record,
+        TimeSpan duration)
+        => LogFailed(logger, record.Source, record.ContextType, record.Outcome, duration, record.Exception, record.ScriptHash);
+
+    internal static void LogCompleted(
+        Microsoft.Extensions.Logging.ILogger logger,
+        string source,
+        string contextType,
+        string outcome,
+        TimeSpan duration,
+        string scriptHash = null)
+    {
+        logger.Log(
+            StructuredLogLevel.Information,
+            new StructuredEventId(ScriptCompletedEventId, "ScriptCompleted"),
+            CreateLifecycleFields(outcome, source, contextType, duration, scriptHash),
+            null,
+            static (_, _) => "Script completed");
+    }
+
+    private static List<KeyValuePair<string, object>> CreateLifecycleFields(
+        string outcome,
+        string source,
+        string contextType,
+        TimeSpan duration,
+        string scriptHash)
+    {
+        var fields = new List<KeyValuePair<string, object>>
+        {
+            new("outcome", outcome),
+            new("source", source),
+            new("context_type", contextType),
+            new("duration_ms", (long)duration.TotalMilliseconds)
+        };
+
+        if (!string.IsNullOrEmpty(scriptHash))
+            fields.Add(new("script_hash", scriptHash));
+
+        return fields;
+    }
+
+    private static void LogCompleted(
+        Microsoft.Extensions.Logging.ILogger logger,
+        ExecutionRecord record,
+        TimeSpan duration)
+        => LogCompleted(logger, record.Source, record.ContextType, record.Outcome, duration, record.ScriptHash);
+    }
 
 #region MODULE PROXIES
 
