@@ -65,6 +65,7 @@ public class OnInteractionExecuted(
         var commandName = command.Name;
         var outcome = OutcomeClassifier.FromInteractionResult(result);
         var resultName = result.Error?.ToString() ?? "success";
+        var durationMs = InteractionExecutionTracker.ElapsedMilliseconds(interaction);
         LogCompletion(
             _logger,
             result.IsSuccess ? LogLevel.Information : LogLevel.Warning,
@@ -74,6 +75,15 @@ public class OnInteractionExecuted(
             interaction.User.Id,
             interaction.Channel.Id,
             context.Guild?.Id);
+        OnInteraction.LogCompletion(
+            _logger,
+            commandName,
+            interaction.Type.ToString(),
+            outcome,
+            interaction.User.Id,
+            interaction.Channel.Id,
+            context.Guild?.Id,
+            durationMs);
 
         InteractionExecutionTracker.Complete(interaction, outcome);
 
