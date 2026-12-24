@@ -23,6 +23,9 @@
     <Project Path="lib/eval-runner/Grid.Bot.Eval.Runner.csproj" />
     <Project Path="lib/client-settings/Grid.Bot.ClientSettings.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Grid.Bot.Tests/src/Grid.Bot.Tests.csproj" />
+  </Folder>
   <Project Path="src/Grid.Bot.csproj">
     <BuildType Solution="Debug|*" Project="debug" />
     <BuildType Solution="Release|*" Project="release" />
