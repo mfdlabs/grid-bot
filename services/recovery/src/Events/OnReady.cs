@@ -7,9 +7,8 @@ using System.Threading.Tasks;
 using Discord;
 using Discord.WebSocket;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-
-using Logging;
 
 /// <summary>
 /// Event handler to be invoked when a shard is ready,
@@ -31,7 +30,7 @@ using Logging;
 /// </exception>
 public class OnShardReady(
     IOptions<RecoveryOptions> options,
-    ILogger logger,
+    ILogger<OnShardReady> logger,
     DiscordShardedClient client,
     OnMessage onMessageEvent,
     OnInteraction onInteractionEvent
@@ -40,7 +39,7 @@ public class OnShardReady(
     private int _readyFlag = 0;
 
     private readonly RecoveryOptions _settings = options?.Value ?? throw new ArgumentNullException(nameof(options));
-    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<OnShardReady> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly DiscordShardedClient _client = client ?? throw new ArgumentNullException(nameof(client));
 
     private readonly OnMessage _onMessageEvent = onMessageEvent ?? throw new ArgumentNullException(nameof(onMessageEvent));
@@ -55,15 +54,10 @@ public class OnShardReady(
     /// <param name="shard">The client for the shard.</param>
     public Task Invoke(DiscordSocketClient shard)
     {
-        _logger.Debug(
-            "Shard '{0}' ready as '{0}#{1}'",
-            shard.ShardId,
-            _client.CurrentUser.Username,
-            _client.CurrentUser.Discriminator
-        );
+        var firstReady = Interlocked.Exchange(ref _readyFlag, 1) == 0;
+        RecoveryLog.RecoveryShardReady(_logger, (ulong)shard.ShardId, firstReady);
 
-
-        if (Interlocked.Exchange(ref _readyFlag, 1) == 0)
+        if (firstReady)
         {
             _client.MessageReceived += _onMessageEvent.Invoke;
             _client.InteractionCreated += _onInteractionEvent.Invoke;

@@ -15,6 +15,10 @@ internal static class RecoveryLog
     internal const int WebhookAlertStartedEventId = 1214;
     internal const int WebhookAlertCompletedEventId = 1215;
     internal const int WebhookAlertFailedEventId = 1216;
+    internal const int DiscordEventReceivedEventId = 1220;
+    internal const int RecoveryCommandRejectedEventId = 1221;
+    internal const int RecoveryInteractionRejectedEventId = 1222;
+    internal const int RecoveryShardReadyEventId = 1223;
 
     internal static void BotStart(ILogger logger, string outcome, TimeSpan duration, Exception exception = null)
         => logger.Log(
@@ -98,4 +102,52 @@ internal static class RecoveryLog
             topic,
             attachmentCount,
             "failed");
+
+    internal static void DiscordEventReceived(
+        ILogger logger,
+        string severity,
+        string source,
+        bool ignored,
+        Exception exception = null)
+        => logger.Log(
+            exception is null ? GetDiscordLogLevel(severity) : LogLevel.Error,
+            new EventId(DiscordEventReceivedEventId, "DiscordEventReceived"),
+            exception,
+            "Discord event received {severity} {source} {ignored}",
+            severity,
+            source,
+            ignored);
+
+    private static LogLevel GetDiscordLogLevel(string severity)
+        => severity switch
+        {
+            "Warning" => LogLevel.Warning,
+            "Error" or "Critical" => LogLevel.Error,
+            "Debug" or "Verbose" => LogLevel.Debug,
+            _ => LogLevel.Information
+        };
+
+    internal static void RecoveryCommandRejected(ILogger logger, string command)
+        => logger.Log(
+            LogLevel.Warning,
+            new EventId(RecoveryCommandRejectedEventId, "RecoveryCommandRejected"),
+            "Recovery command rejected {command} {outcome}",
+            command,
+            "maintenance");
+
+    internal static void RecoveryInteractionRejected(ILogger logger, string interactionType)
+        => logger.Log(
+            LogLevel.Information,
+            new EventId(RecoveryInteractionRejectedEventId, "RecoveryInteractionRejected"),
+            "Recovery interaction rejected {interaction_type} {outcome}",
+            interactionType,
+            "maintenance");
+
+    internal static void RecoveryShardReady(ILogger logger, ulong shardId, bool firstReady)
+        => logger.Log(
+            LogLevel.Information,
+            new EventId(RecoveryShardReadyEventId, "RecoveryShardReady"),
+            "Recovery shard ready {shard_id} {first_ready}",
+            shardId,
+            firstReady);
 }

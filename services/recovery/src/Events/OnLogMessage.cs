@@ -8,28 +8,31 @@ using Discord;
 using Discord.Net;
 using Discord.WebSocket;
 
-using Prometheus;
+using Microsoft.Extensions.Logging;
 
-using Logging;
+using Prometheus;
 
 /// <summary>
 /// Event invoked when Discord.Net creates a log message.
 /// </summary>
 public class OnLogMessage
 {
-    private readonly Logger _logger = new(
-        name: "discord",
-        logLevelGetter: () => LogLevel.Debug,
-        logToConsole: true,
-        logToFileSystem: false,
-        logWithColor: true
-    );
+    private readonly ILogger<OnLogMessage> _logger;
 
     private readonly Counter _totalLogMessages = Metrics.CreateCounter(
         "gridbot_recovery_discord_log_messages_total",
         "The total number of Discord log messages by severity.",
         "severity"
     );
+
+    /// <summary>
+    /// Initializes the Discord log event handler.
+    /// </summary>
+    /// <param name="logger">The structured logger.</param>
+    public OnLogMessage(ILogger<OnLogMessage> logger)
+    {
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
 
     /// <summary>
     /// Invoke the event handler.
@@ -42,48 +45,45 @@ public class OnLogMessage
         if (message.Exception != null)
         {
             if (message.Exception is GatewayReconnectException)
+            {
+                RecoveryLog.DiscordEventReceived(_logger, message.Severity.ToString(), message.Source, true);
                 return Task.CompletedTask;
+            }
 
             // Closed web socket exceptions are expected when the bot is shutting down.
             if (message.Exception.InnerException is WebSocketException)
+            {
+                RecoveryLog.DiscordEventReceived(_logger, message.Severity.ToString(), message.Source, true);
                 return Task.CompletedTask;
+            }
 
             if (message.Exception is WebSocketClosedException || message.Exception.InnerException is WebSocketClosedException)
+            {
+                RecoveryLog.DiscordEventReceived(_logger, message.Severity.ToString(), message.Source, true);
                 return Task.CompletedTask;
+            }
 
             if (message.Exception is TaskCanceledException)
+            {
+                RecoveryLog.DiscordEventReceived(_logger, message.Severity.ToString(), message.Source, true);
                 return Task.CompletedTask;
+            }
 
-            _logger.Error(
-                "Source = {0}, Message = {1}, Exception = {2}",
+            RecoveryLog.DiscordEventReceived(
+                _logger,
+                message.Severity.ToString(),
                 message.Source,
-                message.Message,
-                message.Exception.ToString()
-            );
+                false,
+                message.Exception);
 
             return Task.CompletedTask;
         }
 
-        switch (message)
-        {
-            case { Severity: LogSeverity.Warning }:
-                _logger.Warning("{0}: {1}", message.Source, message.Message);
-                break;
-            case { Severity: LogSeverity.Debug }:
-                _logger.Debug("{0}: {1}", message.Source, message.Message);
-                break;
-            case { Severity: LogSeverity.Info }:
-                _logger.Information("{0}: {1}", message.Source, message.Message);
-                break;
-            case { Severity: LogSeverity.Verbose }:
-                _logger.Debug("{0}: {1}", message.Source, message.Message);
-                break;
-            case { Severity: LogSeverity.Error | LogSeverity.Critical }:
-                _logger.Error("{0}: {1}", message.Source, message.Message);
-                break;
-            default:
-                throw new ArgumentOutOfRangeException();
-        }
+        RecoveryLog.DiscordEventReceived(
+            _logger,
+            message.Severity.ToString(),
+            message.Source,
+            false);
 
         return Task.CompletedTask;
     }

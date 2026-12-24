@@ -7,11 +7,10 @@ using System.Collections.Generic;
 using Discord;
 using Discord.WebSocket;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Prometheus;
-
-using Logging;
 
 /// <summary>
 /// Event handler for interactions.
@@ -27,11 +26,11 @@ using Logging;
 /// </exception>
 public class OnInteraction(
     IOptions<RecoveryOptions> options,
-    ILogger logger
+    ILogger<OnInteraction> logger
 )
 {
     private readonly RecoveryOptions _settings = options?.Value ?? throw new ArgumentNullException(nameof(options));
-    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<OnInteraction> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     private readonly Counter _totalInteractionsProcessed = Metrics.CreateCounter(
         "gridbot_recovery_interactions_processed_total",
@@ -51,10 +50,7 @@ public class OnInteraction(
             interaction.Type.ToString()
         ).Inc();
 
-        _logger.Information(
-            "User tried to use interaction '{0}'",
-            interaction.ToString()
-        );
+        RecoveryLog.RecoveryInteractionRejected(_logger, interaction.Type.ToString());
 
         await interaction.DeferAsync();
 
