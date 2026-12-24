@@ -25,6 +25,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/grid-bot-tests-unit/src/Grid.Bot.Tests.Unit.csproj" />
+    <Project Path="tests/grid-bot-commands-tests-unit/src/Grid.Bot.Commands.Tests.Unit.csproj" />
     <Project Path="tests/grid-bot-utility-tests-unit/src/Grid.Bot.Utility.Tests.Unit.csproj" />
     <Project Path="tests/grid-bot-web-tests-unit/src/Grid.Bot.Web.Tests.Unit.csproj" />
     <Project Path="tests/grid-bot-events-tests-unit/src/Grid.Bot.Events.Tests.Unit.csproj" />
