@@ -1,4 +1,4 @@
-namespace Grid.Bot.Tests.Extensions;
+namespace Grid.Bot.Tests.Unit.Extensions;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -7,8 +7,8 @@ using Xunit;
 using Grid.Bot.ClientSettings;
 using Grid.Bot.Extensions;
 
-using CustomLogger = Logging.ILogger;
 using Logging;
+using CustomLogger = Logging.ILogger;
 
 /// <summary>
 /// Tests for <see cref="IServiceCollectionExtensions"/>.

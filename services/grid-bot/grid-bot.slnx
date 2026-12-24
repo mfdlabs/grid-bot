@@ -24,7 +24,8 @@
     <Project Path="lib/client-settings/Grid.Bot.ClientSettings.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Grid.Bot.Tests/src/Grid.Bot.Tests.csproj" />
+    <Project Path="tests/grid-bot-tests-unit/src/Grid.Bot.Tests.Unit.csproj" />
+    <Project Path="tests/grid-bot-utility-tests-unit/src/Grid.Bot.Utility.Tests.Unit.csproj" />
   </Folder>
   <Project Path="src/Grid.Bot.csproj">
     <BuildType Solution="Debug|*" Project="debug" />
