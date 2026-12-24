@@ -12,6 +12,9 @@ internal static class RecoveryLog
     internal const int ConfigurationInvalidEventId = 1211;
     internal const int MetricsServerEventId = 1212;
     internal const int GrpcClientEventId = 1213;
+    internal const int WebhookAlertStartedEventId = 1214;
+    internal const int WebhookAlertCompletedEventId = 1215;
+    internal const int WebhookAlertFailedEventId = 1216;
 
     internal static void BotStart(ILogger logger, string outcome, TimeSpan duration, Exception exception = null)
         => logger.Log(
@@ -66,4 +69,33 @@ internal static class RecoveryLog
             endpoint,
             tls,
             mode);
+
+    internal static void WebhookAlertStarted(ILogger logger, string topic, int attachmentCount)
+        => logger.Log(
+            LogLevel.Information,
+            new EventId(WebhookAlertStartedEventId, "WebhookAlertStarted"),
+            "Webhook alert started {topic} {attachment_count} {outcome}",
+            topic,
+            attachmentCount,
+            "started");
+
+    internal static void WebhookAlertCompleted(ILogger logger, string topic, int attachmentCount, int statusCode, string outcome)
+        => logger.Log(
+            outcome == "success" ? LogLevel.Information : LogLevel.Warning,
+            new EventId(WebhookAlertCompletedEventId, "WebhookAlertCompleted"),
+            "Webhook alert completed {topic} {attachment_count} {status_code} {outcome}",
+            topic,
+            attachmentCount,
+            statusCode,
+            outcome);
+
+    internal static void WebhookAlertFailed(ILogger logger, string topic, int attachmentCount, Exception exception)
+        => logger.Log(
+            LogLevel.Error,
+            new EventId(WebhookAlertFailedEventId, "WebhookAlertFailed"),
+            exception,
+            "Webhook alert failed {topic} {attachment_count} {outcome}",
+            topic,
+            attachmentCount,
+            "failed");
 }
