@@ -136,6 +136,84 @@ public sealed class CommandExecutionLoggingTests
         Assert.Null(entry.Fields["discord_guild_id"]);
     }
 
+    /// <summary>
+    /// Verifies that interaction lifecycle rejection fields are structured.
+    /// </summary>
+    [Fact]
+    public void OnInteraction_LogsStructuredRejection()
+    {
+        var logger = new CapturingLogger<OnInteraction>();
+
+        OnInteraction.LogRejected(logger, "ban", "ApplicationCommand", "blacklisted", 11, 22, 33, 4);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal(OnInteraction.InteractionRejectedEventId, entry.EventId.Id);
+        Assert.Equal("InteractionRejected", entry.EventId.Name);
+        Assert.Equal("ban", entry.Fields["command_name"]);
+        Assert.Equal("ApplicationCommand", entry.Fields["interaction_type"]);
+        Assert.Equal("rejected", entry.Fields["outcome"]);
+        Assert.Equal("blacklisted", entry.Fields["rejection_reason"]);
+        Assert.Equal(4L, entry.Fields["duration_ms"]);
+    }
+
+    /// <summary>
+    /// Verifies that interaction starts include the lifecycle fields.
+    /// </summary>
+    [Fact]
+    public void OnInteraction_LogsStructuredStart()
+    {
+        var logger = new CapturingLogger<OnInteraction>();
+
+        OnInteraction.LogStarted(logger, "ban", "ApplicationCommand", 11, 22, null, 2);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Equal(OnInteraction.InteractionStartedEventId, entry.EventId.Id);
+        Assert.Equal("started", entry.Fields["outcome"]);
+        Assert.Equal(2L, entry.Fields["duration_ms"]);
+        Assert.Null(entry.Fields["discord_guild_id"]);
+    }
+
+    /// <summary>
+    /// Verifies that interaction failures preserve the exception and lifecycle fields.
+    /// </summary>
+    [Fact]
+    public void OnInteraction_LogsStructuredFailure()
+    {
+        var logger = new CapturingLogger<OnInteraction>();
+        var exception = new InvalidOperationException("failed");
+
+        OnInteraction.LogFailure(logger, "ban", "ApplicationCommand", "exception", 11, 22, null, 8, exception);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Equal(OnInteraction.InteractionFailedEventId, entry.EventId.Id);
+        Assert.Equal("exception", entry.Fields["outcome"]);
+        Assert.Equal(8L, entry.Fields["duration_ms"]);
+        Assert.Same(exception, entry.Exception);
+    }
+
+    /// <summary>
+    /// Verifies that interaction completion fields include identifiers and duration.
+    /// </summary>
+    [Fact]
+    public void OnInteraction_LogsStructuredCompletion()
+    {
+        var logger = new CapturingLogger<OnInteraction>();
+
+        OnInteraction.LogCompletion(logger, "ban", "ApplicationCommand", "success", 11, 22, 33, 12);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Equal(OnInteraction.InteractionCompletedEventId, entry.EventId.Id);
+        Assert.Equal("success", entry.Fields["outcome"]);
+        Assert.Equal((ulong)11, entry.Fields["discord_user_id"]);
+        Assert.Equal((ulong)22, entry.Fields["discord_channel_id"]);
+        Assert.Equal((ulong)33, entry.Fields["discord_guild_id"]);
+        Assert.Equal(12L, entry.Fields["duration_ms"]);
+    }
+
     private sealed class CapturingLogger<T> : ILogger<T>
     {
         public List<LogEntry> Entries { get; } = [];
