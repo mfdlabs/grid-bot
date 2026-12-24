@@ -14,6 +14,9 @@ using Discord.Interactions;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
+using MILogger = Microsoft.Extensions.Logging.ILogger;
+using MILoggerFactory = Microsoft.Extensions.Logging.ILoggerFactory;
+using MILoggerProvider = Microsoft.Extensions.Logging.ILoggerProvider;
 
 using Logging;
 
@@ -79,7 +82,14 @@ public static class IServiceCollectionExtensions
                 logLevelGetter: () => globalOptions.CurrentValue.DefaultLoggerLevel,
                 logToConsole: globalOptions.CurrentValue.DefaultLoggerLogToConsole
             );
-        });
+        })
+        .AddLogging(builder =>
+        {
+            builder.Services.AddSingleton<MILoggerProvider>(provider =>
+                new MicrosoftLoggerProvider(provider.GetRequiredService<ILogger>()));
+        })
+        .AddSingleton<MILogger>(provider =>
+            provider.GetRequiredService<MILoggerFactory>().CreateLogger(nameof(IServiceCollectionExtensions)));
 
         return services;
     }

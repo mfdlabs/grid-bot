@@ -49,7 +49,7 @@ internal static class LocalConfigSync
         foreach (var section in SettingsSections.All)
         {
             var optionsType = typeof(IOptions<>).MakeGenericType(section.OptionsType);
-            var options = optionsType.GetProperty(nameof(IOptions<object>.Value)).GetValue(provider.GetRequiredService(optionsType));
+            var options = optionsType.GetProperty(nameof(IOptions<>.Value)).GetValue(provider.GetRequiredService(optionsType));
 
             var values = section.OptionsType
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance)

@@ -11,14 +11,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Grid.Bot.Metrics;
 
-using Logging;
-
 using Web;
 using Grpc;
 using Utility;
 using Extensions;
 
-using Logger = Logging.Logger;
 using ILogger = Logging.ILogger;
 
 internal static class Runner
