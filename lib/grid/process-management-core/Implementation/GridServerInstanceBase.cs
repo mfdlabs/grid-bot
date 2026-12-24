@@ -7,7 +7,7 @@ using System.Diagnostics;
 using System.Net.Sockets;
 using System.ServiceModel;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Client;
 
@@ -137,11 +137,24 @@ public abstract class GridServerInstanceBase : IGridServerInstance
     {
         var sw = Stopwatch.StartNew();
         var innerException = string.Empty;
+        var totalAttempts = _Settings.GridServerStartAttempts;
 
-        for (int attempt = 0; attempt < _Settings.GridServerStartAttempts; attempt++)
+        Logger.Information(
+            "Grid server readiness check started; port={0}, max_attempts={1}, force_try={2}",
+            Port,
+            totalAttempts,
+            forceTry);
+
+        for (int attempt = 0; attempt < totalAttempts; attempt++)
         {
             if (!forceTry && HasExited)
+            {
+                Logger.Error(
+                    "Grid server readiness check stopped; port={0}, attempt={1}, outcome=process_exited",
+                    Port,
+                    attempt);
                 throw new Exception(string.Format("Failed to connect to port {0} because GridServer container has already exited.", Port));
+            }
 
             using var client = new TcpClient();
 
@@ -150,9 +163,9 @@ public abstract class GridServerInstanceBase : IGridServerInstance
                 client.Client.Connect(_LocalHostIpAddress, Port);
 
                 Logger.Information(
-                    "Port successfully opened, Port: {0}, Attempts: {1}, AttemptTime: {2}, TotalTime: {3}",
+                    "Grid server readiness check completed; port={0}, attempts={1}, attempt_duration_ms={2}, total_duration_ms={3}, outcome=ready",
                     Port,
-                    attempt,
+                    attempt + 1,
                     sw.ElapsedMilliseconds,
                     stopwatch.ElapsedMilliseconds
                 );
@@ -161,7 +174,12 @@ public abstract class GridServerInstanceBase : IGridServerInstance
             }
             catch (Exception ex)
             {
-                Logger.Debug("Failed to connect, Port: {0}, Attempts: {1}, AttemptTime: {2}. Error: {3}", Port, attempt, sw.ElapsedMilliseconds, ex);
+                Logger.Debug(
+                    "Grid server readiness attempt failed; port={0}, attempt={1}, attempt_duration_ms={2}, error_type={3}",
+                    Port,
+                    attempt + 1,
+                    sw.ElapsedMilliseconds,
+                    ex.GetType().Name);
 
                 innerException = ex.ToString();
             }
@@ -172,11 +190,17 @@ public abstract class GridServerInstanceBase : IGridServerInstance
             sw.Start();
         }
 
+        Logger.Error(
+            "Grid server readiness check failed; port={0}, attempts={1}, total_duration_ms={2}, outcome=timeout",
+            Port,
+            totalAttempts,
+            stopwatch.ElapsedMilliseconds);
+
         throw new Exception(
             string.Format(
                 "Failed to connect to port {0} in {1} attempts. Total time taken = {2} ms. container cannot be used. Inner Exception: {3}",
                 Port,
-                _Settings.GridServerStartAttempts,
+                totalAttempts,
                 stopwatch.ElapsedMilliseconds,
                 innerException
             )

@@ -11,8 +11,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\logging\logging\Logging.csproj" />
-
     <ProjectReference Include="..\diagnostics\Grid.Diagnostics.csproj" />
     <ProjectReference Include="..\process-management-core\Grid.ProcessManagement.Core.csproj" />
   </ItemGroup>

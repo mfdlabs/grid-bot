@@ -4,7 +4,7 @@ using System;
 using System.Net;
 using System.Diagnostics;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Wrapper for a process owned by the arbiters.

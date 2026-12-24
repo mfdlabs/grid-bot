@@ -3,7 +3,7 @@
 using System.Diagnostics;
 
 using Core;
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Represents the <see cref="IUnmanagedGridServerInstance"/> implementation for Grid Server Docker containers.

@@ -6,7 +6,7 @@ namespace Grid.ProcessManagement.Docker;
 
 using System.Threading.Tasks;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Represents the operation to create containers.

@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 using Newtonsoft.Json;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 using Diagnostics;
 
 using Core;

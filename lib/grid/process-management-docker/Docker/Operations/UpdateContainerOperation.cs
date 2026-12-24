@@ -8,7 +8,7 @@ using System;
 using System.Net.Http;
 using System.Threading.Tasks;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Represents the update container operation.

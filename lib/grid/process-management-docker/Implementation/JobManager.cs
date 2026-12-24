@@ -8,7 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Collections.Generic;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Core;
 using Diagnostics;
@@ -220,7 +220,7 @@ public class DockerJobManager : JobManagerBase
         }
         catch (Exception ex)
         {
-            Logger.Error("ListRunningContainers: {0}", ex);
+            Logger.Error(ex, "Docker container listing failed; outcome=empty_result");
 
             return Array.Empty<ContainerListResponse>();
         }
@@ -230,32 +230,43 @@ public class DockerJobManager : JobManagerBase
     {
         try
         {
-            Logger.Information("Trying to connect to {0}", _DockerSocketUri);
+            Logger.Information("Docker connection attempt started; endpoint={0}, transport=socket", _DockerSocketUri);
 
             var client = new DockerClientConfiguration(_DockerSocketUri).CreateClient();
             var versionResponse = client.System.GetVersionAsync().GetAwaiter().GetResult();
 
-            Logger.Information("Connected to docker version {0}", versionResponse.Version);
+            Logger.Information(
+                "Docker connection completed; transport=socket, version={0}, outcome=connected",
+                versionResponse.Version);
 
             return client;
         }
         catch (Exception exc)
         {
-            Logger.Error("Unable to connect to Docker socket at {0}, will try to fall back to {1}: {2}", _DockerSocketUri, _DockerHttpUri, exc);
+            Logger.Warning(
+                "Docker socket connection failed; endpoint={0}, fallback_endpoint={1}, error_type={2}",
+                _DockerSocketUri,
+                _DockerHttpUri,
+                exc.GetType().Name);
 
             try
             {
-                Logger.Information("Trying to connect to {0}", _DockerHttpUri);
+                Logger.Information("Docker connection attempt started; endpoint={0}, transport=http", _DockerHttpUri);
 
                 var client = new DockerClientConfiguration(_DockerHttpUri).CreateClient();
                 var versionResponse = client.System.GetVersionAsync().GetAwaiter().GetResult();
 
-                Logger.Information("Connected to docker version {0}", versionResponse.Version);
+                Logger.Information(
+                    "Docker connection completed; transport=http, version={0}, outcome=connected",
+                    versionResponse.Version);
 
                 return client;
             }
             catch (Exception ex)
             {
+                Logger.Error(
+                    ex,
+                    $"Docker connection failed; socket_endpoint={_DockerSocketUri}, http_endpoint={_DockerHttpUri}, outcome=unavailable");
                 throw new Exception(string.Format("Unable to connect to Docker socket at {0}: {1}", _DockerHttpUri, ex));
             }
         }

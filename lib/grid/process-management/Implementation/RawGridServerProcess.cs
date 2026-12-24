@@ -5,7 +5,7 @@ using System.IO;
 using System.Net;
 using System.Diagnostics;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <inheritdoc cref="IRawGridServerProcess"/>
 [DebuggerDisplay($"{{{nameof(ToString)}(), nq}}")]
@@ -72,7 +72,11 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
     {
         var (didClose, errorCode) = _process.ForceKill();
 
-        _logger?.Debug("Process '{0}' did close ({1}) with error code {2}", _process.Id, didClose, errorCode);
+        _logger?.Information(
+            "Raw grid server process kill completed; process_id={0}, closed={1}, error_code={2}",
+            _process.Id,
+            didClose,
+            errorCode);
     }
 
     /// <inheritdoc cref="Process.ToString"/>
@@ -89,6 +93,10 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
         _process = null;
 
         _disposed = true;
+
+        _logger?.Debug(
+            "Raw grid server process disposed; endpoint={0}",
+            _endpoint);
     }
 
     /// <inheritdoc cref="IRawGridServerProcess.Start(string, string, int, int, long, string)"/>
@@ -101,13 +109,23 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
         string args = null
     )
     {
-        if (!HasExited) return true;
+        if (!HasExited)
+        {
+            _logger?.Debug(
+                "Raw grid server process start skipped; endpoint={0}, outcome=already_running",
+                _endpoint);
+            return true;
+        }
 
         if (TcpHealthCheck.GetProcessByHostnameAndPort(IPAddress.Loopback.ToString(), port, out var proc))
         {
             _endpoint = new IPEndPoint(IPAddress.Loopback, port);
             _process = proc;
 
+            _logger?.Information(
+                "Raw grid server process adopted; process_id={0}, port={1}, outcome=existing_process",
+                proc.Id,
+                port);
             return true;
         }
 
@@ -138,8 +156,25 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
             startInfo.Environment.Add("MAXIMUM_MEMORY", maxMemory.ToString());
 
         _endpoint = new IPEndPoint(IPAddress.Loopback, port);
-        _process = Process.Start(startInfo);
 
-        return !_process.HasExited;
+        try
+        {
+            _process = Process.Start(startInfo);
+
+            var started = !_process.HasExited;
+            _logger?.Information(
+                "Raw grid server process start completed; process_id={0}, port={1}, outcome={2}",
+                _process.Id,
+                port,
+                started ? "started" : "exited");
+            return started;
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error(
+                ex,
+                $"Raw grid server process start failed; port={port}, outcome=exception");
+            throw;
+        }
     }
 }

@@ -11,7 +11,7 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Grid;
 using Core;
@@ -134,29 +134,58 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
 
     private async Task<bool> StartAsync()
     {
-        if (!await _DockerAuthority.CheckImageAsync(_GridServerImageName, Version).ConfigureAwait(false))
+        var stopwatch = Stopwatch.StartNew();
+        Logger.Information(
+            "Grid server container start started; container={0}, port={1}, version={2}",
+            ContainerName,
+            Port,
+            Version);
+
+        try
         {
-            Logger.Information("Pulling container {0}:{1}", _GridServerImageName, Version);
+            if (!await _DockerAuthority.CheckImageAsync(_GridServerImageName, Version).ConfigureAwait(false))
+            {
+                Logger.Information(
+                    "Grid server container image pull started; image={0}, version={1}",
+                    _GridServerImageName,
+                    Version);
 
-            await _DockerAuthority.CreateImageAsync(_GridServerImageName, Version).ConfigureAwait(false);
+                await _DockerAuthority.CreateImageAsync(_GridServerImageName, Version).ConfigureAwait(false);
+            }
+
+            ContainerID = await _DockerAuthority.CreateContainerAsync(GetCreateContainerParameters()).ConfigureAwait(false);
+
+            Logger.Information(
+                "Grid server container created; container={0}, id_present={1}",
+                ContainerName,
+                !string.IsNullOrEmpty(ContainerID));
+
+            if (string.IsNullOrEmpty(ContainerID))
+            {
+                Logger.Error(
+                    "Grid server container start failed; container={0}, version={1}, outcome=missing_id",
+                    ContainerName,
+                    Version);
+
+                return false;
+            }
+
+            var started = await _DockerAuthority.StartContainerAsync(ContainerName).ConfigureAwait(false) && WaitForContainerStart();
+            Logger.Information(
+                "Grid server container start completed; container={0}, duration_ms={1}, outcome={2}",
+                ContainerName,
+                stopwatch.ElapsedMilliseconds,
+                started ? "started" : "not_started");
+
+            return started;
         }
-
-        ContainerID = await _DockerAuthority.CreateContainerAsync(GetCreateContainerParameters()).ConfigureAwait(false);
-
-        Logger.Information("Created a new Container successfully with ID: {0}", ContainerID);
-
-        if (string.IsNullOrEmpty(ContainerID))
+        catch (Exception ex)
         {
             Logger.Error(
-                "Failed to Create Container, ContainerName = {0}, Version = {1}",
-                ContainerName,
-                Version
-            );
-
-            return false;
+                ex,
+                $"Grid server container start failed; container={ContainerName}, duration_ms={stopwatch.ElapsedMilliseconds}, outcome=exception");
+            throw;
         }
-
-        return await _DockerAuthority.StartContainerAsync(ContainerName).ConfigureAwait(false) && WaitForContainerStart();
     }
 
     private bool WaitForContainerStart()
@@ -419,10 +448,31 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
     {
         if (_Disposed) return;
 
-        _DockerAuthority.StopContainerWithRetriesAsync(ContainerID).Wait();
-        _DockerAuthority.RemoveContainerWithRetriesAsync(ContainerID).Wait();
+        var stopwatch = Stopwatch.StartNew();
+        Logger.Information(
+            "Grid server container disposal started; container={0}, id_present={1}",
+            ContainerName,
+            !string.IsNullOrEmpty(ContainerID));
 
-        _Disposed = true;
+        try
+        {
+            _DockerAuthority.StopContainerWithRetriesAsync(ContainerID).Wait();
+            _DockerAuthority.RemoveContainerWithRetriesAsync(ContainerID).Wait();
+
+            _Disposed = true;
+
+            Logger.Information(
+                "Grid server container disposal completed; container={0}, duration_ms={1}, outcome=disposed",
+                ContainerName,
+                stopwatch.ElapsedMilliseconds);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(
+                ex,
+                $"Grid server container disposal failed; container={ContainerName}, duration_ms={stopwatch.ElapsedMilliseconds}, outcome=exception");
+            throw;
+        }
     }
 }
 

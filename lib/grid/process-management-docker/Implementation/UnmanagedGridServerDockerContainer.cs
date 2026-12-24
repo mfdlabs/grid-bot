@@ -5,7 +5,7 @@ namespace Grid.ProcessManagement.Docker;
 
 using System.Threading;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Core;
 

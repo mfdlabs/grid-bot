@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Client;
 using Diagnostics;

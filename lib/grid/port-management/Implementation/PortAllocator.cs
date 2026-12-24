@@ -7,8 +7,7 @@ using System.Diagnostics;
 using System.Net.NetworkInformation;
 
 using Microsoft.Extensions.Caching.Memory;
-
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <inheritdoc cref="IPortAllocator"/>
 public class PortAllocator : IPortAllocator
@@ -19,7 +18,7 @@ public class PortAllocator : IPortAllocator
 
     private static readonly TimeSpan _portReusedForbiddenDuration = TimeSpan.FromSeconds(30);
 
-    private readonly ILogger _logger;
+    private readonly ILogger<PortAllocator> _logger;
 
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
     private readonly object _sync = new();
@@ -31,7 +30,7 @@ public class PortAllocator : IPortAllocator
     /// <exception cref="ArgumentNullException">
     /// - <paramref name="logger"/> cannot be null.
     /// </exception>
-    public PortAllocator( ILogger logger)
+    public PortAllocator(ILogger<PortAllocator> logger)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -43,16 +42,22 @@ public class PortAllocator : IPortAllocator
     public int FindNextAvailablePort()
     {
         var sw = Stopwatch.StartNew();
+        var attempts = 0;
 
         lock (_sync)
         {
             for (int i = 0; i < MaximumAttemptsToFindPort; i++)
             {
+                attempts = i + 1;
                 var port = Random.Shared.Next(InclusiveStartPort, ExclusiveEndPort);
 
                 if (IsPortInUse(port))
                 {
-                    _logger.Warning("Chosen random port, {0}, is already in use", port);
+                    _logger.LogDebug(
+                        "Port allocation candidate rejected; port={port}, attempt={attempt}, outcome={outcome}",
+                        port,
+                        attempts,
+                        "in_use");
                     
                     continue;
                 }
@@ -62,22 +67,32 @@ public class PortAllocator : IPortAllocator
                     _cache.Set(port.ToString(), string.Empty, DateTime.Now.Add(_portReusedForbiddenDuration));
 
                     sw.Stop();
-                    _logger.Information(
-                        "Port {0} is chosen for the next GridServerInstance. Number of attempts = {1}, time taken = {2} ms",
+                    _logger.LogInformation(
+                        "Port allocation completed; port={port}, attempts={attempts}, duration_ms={duration_ms}, outcome={outcome}",
                         port,
-                        i + 1,
-                        sw.ElapsedMilliseconds
+                        attempts,
+                        sw.ElapsedMilliseconds,
+                        "allocated"
                     );
 
                     return port;
                 }
 
-                _logger.Warning("Chosen random port {0} has been used recently. Total number of recently used ports is {1}", port, _cache.Count);
+                _logger.LogDebug(
+                    "Port allocation candidate rejected; port={port}, attempt={attempt}, recent_port_count={recent_port_count}, outcome={outcome}",
+                    port,
+                    attempts,
+                    _cache.Count,
+                    "recently_used");
             }
         }
 
         sw.Stop();
 
+        _logger.LogError(
+            "Port allocation failed; attempts={attempts}, duration_ms={duration_ms}, outcome=exhausted",
+            attempts,
+            sw.ElapsedMilliseconds);
         throw new TimeoutException(string.Format("Failed to find an open port. Time taken = {0} ms", sw.ElapsedMilliseconds));
     }
 

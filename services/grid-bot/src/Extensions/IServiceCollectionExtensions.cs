@@ -103,22 +103,13 @@ public static class IServiceCollectionExtensions
     {
         services.AddSingleton<IJobManagerGridServer>(provider =>
         {
-            var gridOptions = provider.GetRequiredService<IOptionsMonitor<GridOptions>>();
-            var gridSettings = gridOptions.CurrentValue;
-
-            var logger = new Logger(
-                name: gridSettings.JobManagerLoggerName,
-                logLevelGetter: () => gridOptions.CurrentValue.JobManagerLogLevel,
-                logToConsole: gridSettings.JobManagerLogToConsole
-            );
-
             var clientSettingsClient = new ClientSettingsFactoryProxyClient(provider.GetRequiredService<IClientSettingsFactory>());
 
-            var portAllocator = new PortAllocator(logger);
             var jobManagerFactory = new JobManagerGridServerFactory();
 
             var jobManagerGridServer = jobManagerFactory.GetJobManager(
-                logger,
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<JobManagerGridServerFactory>>(),
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<PortAllocator>>(),
                 clientSettingsClient,
                 provider.GetRequiredService<GridServerSettings>()
             );
