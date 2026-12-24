@@ -31,6 +31,7 @@
     <Project Path="tests/grid-bot-events-tests-unit/src/Grid.Bot.Events.Tests.Unit.csproj" />
     <Project Path="tests/grid-bot-grpc-tests-unit/src/Grid.Bot.Grpc.Tests.Unit.csproj" />
     <Project Path="tests/grid-bot-settings-tests-unit/src/Grid.Bot.Settings.Tests.Unit.csproj" />
+    <Project Path="tests/grid-bot-client-settings-tests-unit/src/Grid.Bot.ClientSettings.Tests.Unit.csproj" />
   </Folder>
   <Project Path="src/Grid.Bot.csproj">
     <BuildType Solution="Debug|*" Project="debug" />
