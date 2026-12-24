@@ -65,6 +65,9 @@ error.
 Unlike metric labels, span attributes can carry request-specific values, which
 is what makes traces useful for investigating a single request. Spans record the
 Discord user, guild, and channel identifiers.
+Script spans also carry a stable `gridbot.script.execution_id` and, once the
+normalized script is available, its non-sensitive SHA-256
+`gridbot.script.hash`.
 
 Never record message content, scripts, or exception messages, as they can
 contain user input. Failed spans record only the exception type.

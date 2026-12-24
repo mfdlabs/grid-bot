@@ -134,6 +134,16 @@ public static class GridBotTelemetry
         /// Whether a response was sent to an interaction or a message.
         /// </summary>
         public const string RespondTarget = "gridbot.discord.respond.target";
+
+        /// <summary>
+        /// The identifier of a script execution.
+        /// </summary>
+        public const string ScriptExecutionId = "gridbot.script.execution_id";
+
+        /// <summary>
+        /// The SHA-256 hash of the normalized script.
+        /// </summary>
+        public const string ScriptHash = "gridbot.script.hash";
     }
 
     /// <summary>

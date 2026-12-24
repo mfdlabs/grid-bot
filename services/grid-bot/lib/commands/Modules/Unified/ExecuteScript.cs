@@ -529,8 +529,7 @@ public partial class ExecuteScript
         var username = Environment.MachineName;
 
         // Get a SHA256 hash of the script (hex)
-        var scriptHash = string.Join("", SHA256.HashData(Encoding.UTF8.GetBytes(script)).Select(b => b.ToString("x2")));
-        record.ScriptHash = scriptHash;
+        var scriptHash = record.ScriptHash ??= GetScriptHash(script);
         var content = $"""
                 **User:** {userInfo}
                 **Guild:** {guildInfo}
@@ -649,6 +648,9 @@ public partial class ExecuteScript
 
         using var inFlight = GridBotMetrics.Scripts.InFlight.TrackInProgress();
         using var activity = GridBotTelemetry.Source.StartActivity(GridBotTelemetry.Spans.Script);
+        using var executionScope = _structuredLogger.BeginScope(CreateScriptScope(record.ScriptExecutionId));
+
+        activity?.SetTag(GridBotTelemetry.Tags.ScriptExecutionId, record.ScriptExecutionId);
 
         try
         {
@@ -668,17 +670,24 @@ public partial class ExecuteScript
             GridBotMetrics.Scripts.Executions.WithLabels(record.Outcome).Inc();
             GridBotMetrics.Scripts.Duration.WithLabels(record.Outcome).Observe(stopwatch.Elapsed.TotalSeconds);
 
-            if (record.Exception is not null)
+            try
             {
-                LogFailed(_structuredLogger, record, stopwatch.Elapsed);
+                if (record.Exception is not null)
+                {
+                    LogFailed(_structuredLogger, record, stopwatch.Elapsed);
+                }
+                else if (record.RejectionReason is not null)
+                {
+                    LogRejected(_structuredLogger, record, stopwatch.Elapsed);
+                }
+                else
+                {
+                    LogCompleted(_structuredLogger, record, stopwatch.Elapsed);
+                }
             }
-            else if (record.RejectionReason is not null)
+            finally
             {
-                LogRejected(_structuredLogger, record, stopwatch.Elapsed);
-            }
-            else
-            {
-                LogCompleted(_structuredLogger, record, stopwatch.Elapsed);
+                record.ScriptScope?.Dispose();
             }
         }
     }
@@ -697,9 +706,11 @@ public partial class ExecuteScript
         public string Outcome { get; set; } = MetricOutcomes.UserError;
         public string Source { get; }
         public string ContextType { get; }
+        public string ScriptExecutionId { get; } = Guid.NewGuid().ToString("N");
         public string RejectionReason { get; set; }
         public string ScriptHash { get; set; }
         public Exception Exception { get; set; }
+        public IDisposable ScriptScope { get; set; }
     }
 
     private async Task DoExecuteScriptCoreAsync(IUnifiedCommandContext context, IAttachment file, string script, ExecutionRecord record)
@@ -752,6 +763,9 @@ public partial class ExecuteScript
         script = EscapeQuotes(script);
 
         var originalScript = script;
+        record.ScriptHash = GetScriptHash(script);
+        record.ScriptScope = _structuredLogger.BeginScope(CreateScriptScope(record.ScriptExecutionId, record.ScriptHash));
+        Activity.Current?.SetTag(GridBotTelemetry.Tags.ScriptHash, record.ScriptHash);
 
         await GridBotTelemetry.RunAsync(GridBotTelemetry.Spans.ScriptLog, () => LogScriptAsync(script, context, record));
 
@@ -952,6 +966,22 @@ public partial class ExecuteScript
 
     internal static string GetContextType(IUnifiedCommandContext context)
         => context?.GetType().Name ?? "null";
+
+    internal static string GetScriptHash(string script)
+        => string.Join("", SHA256.HashData(Encoding.UTF8.GetBytes(script)).Select(b => b.ToString("x2")));
+
+    internal static List<KeyValuePair<string, object>> CreateScriptScope(string scriptExecutionId, string scriptHash = null)
+    {
+        var fields = new List<KeyValuePair<string, object>>
+        {
+            new("script_execution_id", scriptExecutionId)
+        };
+
+        if (!string.IsNullOrEmpty(scriptHash))
+            fields.Add(new("script_hash", scriptHash));
+
+        return fields;
+    }
 
     internal static void LogRejected(
         Microsoft.Extensions.Logging.ILogger logger,
