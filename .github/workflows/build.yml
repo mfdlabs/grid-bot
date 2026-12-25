@@ -5,6 +5,7 @@ on:
     paths:
       - "lib/**"
       - "services/**"
+      - "tests/**"
       - ".github/workflows/build.yml"
 
     branches:
@@ -364,16 +365,86 @@ jobs:
           path: .deploy/*.zip
           if-no-files-found: error
           include-hidden-files: true
-        
+
+  test:
+    name: Unit Tests
+    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      projects-found: ${{ steps.unit-tests.outputs.projects-found }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run unit tests
+        id: unit-tests
+        env:
+          BUILD_CONFIGURATION: ${{ github.event.inputs.build_configuration || 'Release' }}
+        shell: bash
+        run: |
+          projects=()
+          while IFS= read -r -d '' project; do
+            case "${project,,}" in
+              *tests.unit*.csproj|*tests-unit*.csproj|*unittests*.csproj|*unit-tests*.csproj|*unit.tests*.csproj)
+                projects+=("$project")
+                ;;
+            esac
+          done < <(git ls-files -z -- '*.csproj')
+
+          if [ "${#projects[@]}" -eq 0 ]; then
+            echo "projects-found=false" >> "$GITHUB_OUTPUT"
+            echo "No tracked unit test projects found."
+            exit 0
+          fi
+
+          echo "projects-found=true" >> "$GITHUB_OUTPUT"
+          for project in "${projects[@]}"; do
+            dotnet test "$project" --configuration "$BUILD_CONFIGURATION"
+          done
+
+  notify-pr-tests:
+    name: Notify PR of Build and Tests
+    needs: [build, test]
+    if: ${{ github.ref != 'refs/heads/master' && needs.build.result == 'success' && needs.test.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify PR before release
+        uses: actions/github-script@v7
+        env:
+          TEST_PROJECTS_FOUND: ${{ needs.test.outputs.projects-found }}
+        with:
+          github-token: ${{ secrets.DEPLOYER_TOKEN }}
+          script: |
+            const head = `${context.repo.owner}:${context.ref.replace(/^refs\/heads\//, '')}`;
+            const prs = await github.paginate(github.rest.pulls.list, {
+              ...context.repo, head, state: 'open', per_page: 100
+            });
+            const tests = process.env.TEST_PROJECTS_FOUND === 'true'
+              ? 'passed'
+              : 'skipped (no tracked unit test projects found)';
+            for (const pr of prs) {
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: pr.number,
+                body: `Build passed; unit tests ${tests}. Release and Docker publishing will follow.\n\n[Workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`
+              });
+            }
 
   # No need for checkout, downloads the component archives from the
   # artifacts of the build job
   upload-artifacts:
     name: Upload Artifacts
 
-    if: ${{ !contains(github.event.head_commit.message, '#!skip-release!#') && needs.build.result == 'success' }}
+    if: ${{ !cancelled() && !contains(github.event.head_commit.message, '#!skip-release!#') && (github.event_name != 'workflow_dispatch' || inputs.create_release) && needs.build.result == 'success' && needs.test.result == 'success' }}
 
-    needs: build
+    needs: [build, test, notify-pr-tests]
 
     runs-on: ubuntu-latest
 
@@ -427,10 +498,12 @@ jobs:
   build-docker-images:
     name: Build Docker Images
 
-    if: ${{ !contains(github.event.head_commit.message, '#!skip-image!#') && needs.build.result == 'success' }}
+    if: ${{ !cancelled() && !contains(github.event.head_commit.message, '#!skip-image!#') && (github.event_name != 'workflow_dispatch' || inputs.create_image) && needs.build.result == 'success' && needs.test.result == 'success' }}
 
     needs: 
       - build
+      - test
+      - notify-pr-tests
 
     runs-on: ubuntu-latest
 
@@ -537,98 +610,83 @@ jobs:
 
             core.setOutput('components', components);
 
-  # This job is only run on non-master branches,
-  # and is used to notify (just send a comment)
-  # about created release and docker images
-  # so that transparency is maintained and the 
-  # PR author knows what was built and can be deployed
   tag-pr:
-    name: Tag PR with Release and Docker Image Information
+    name: Report Build, Test, and Release Status
 
-    if: ${{ github.ref != 'refs/heads/master' && needs.upload-artifacts.result != 'failure' && needs.build-docker-images.result != 'failure' && needs.build-docker-images.outputs.components != '' }}
+    if: ${{ !cancelled() && github.ref != 'refs/heads/master' && needs.build.result != 'skipped' }}
 
     needs:
       - build
+      - test
       - upload-artifacts
       - build-docker-images
 
     runs-on: ubuntu-latest
 
     steps:
-      - name: Determine PR Number
-        id: pr-number
+      - name: Report pipeline status
         uses: actions/github-script@v7
-        with:
-          script: |
-            console.log(`Event Name: ${{ github.event_name }}`);
-
-            // Determine the PR number from push/workflow_dispatch event
-            const headRef = '${{ github.ref }}'.replace('refs/heads/', '');
-
-            let prNumber = null;
-            console.log(`Searching for PR with head: ${{ github.repository_owner }}:${headRef}`);
-
-            const pr = await github.rest.pulls.list({
-              owner: '${{ github.repository_owner }}',
-              repo: '${{ github.repository }}'.split('/')[1],
-              head: `${{ github.repository_owner }}:${headRef}`,
-              state: 'open'
-            });
-
-            if (pr.data.length > 0) {
-              prNumber = pr.data[0].number;
-            }
-
-            if (pr.data.length > 0) {
-              prNumber = pr.data[0].number;
-            }
-
-            core.setOutput('pr-number', prNumber);
-
-      - name: Tag PR with Release and Docker Image Information
-        if: ${{ steps.pr-number.outputs.pr-number != null }}
-        uses: actions/github-script@v7
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          TEST_PROJECTS_FOUND: ${{ needs.test.outputs.projects-found }}
+          RELEASE_RESULT: ${{ needs.upload-artifacts.result }}
+          DOCKER_RESULT: ${{ needs.build-docker-images.result }}
+          COMPONENTS: ${{ needs.build-docker-images.outputs.components }}
+          BUILD_COMPONENTS: ${{ needs.build.outputs.components }}
+          VERSION: ${{ needs.build.outputs.version }}
+          DOCKER_COMMANDS: ${{ needs.build.outputs.docker-commands }}
         with:
           github-token: ${{ secrets.DEPLOYER_TOKEN }}
           script: |
-            const prNumber = parseInt('${{ steps.pr-number.outputs.pr-number }}', 10);
-            const components = ${{ needs.build-docker-images.outputs.components }};
-            let dockerCommands = ${{ needs.build.outputs.docker-commands }};
-            dockerCommands = Object.keys(dockerCommands).map(key => {
-              const [component, image] = key.split('@');
-              return { component, image };
+            const head = `${context.repo.owner}:${context.ref.replace(/^refs\/heads\//, '')}`;
+            const prs = await github.paginate(github.rest.pulls.list, {
+              ...context.repo, head, state: 'open', per_page: 100
             });
-            dockerCommands = dockerCommands.reduce((acc, { component, image }) => {
-              acc[component] = image;
-              return acc;
-            }, {});
+            const tests = process.env.TEST_RESULT === 'success' && process.env.TEST_PROJECTS_FOUND !== 'true'
+              ? 'skipped (no tracked unit test projects found)'
+              : process.env.TEST_RESULT;
+            const docker = process.env.DOCKER_RESULT === 'success' && !process.env.COMPONENTS
+              ? 'skipped (Docker credentials not configured)'
+              : process.env.DOCKER_RESULT;
+            let commentBody = `### Build pipeline status\n\n`
+              + `- Build: **${process.env.BUILD_RESULT}**\n`
+              + `- Unit tests: **${tests}**\n`
+              + `- Release: **${process.env.RELEASE_RESULT}**\n`
+              + `- Docker: **${docker}**\n\n`
+              + `[Workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})\n`;
 
-            let commentBody = 'The following components have been built and are available for deployment:\n\n';
-
+            const components = JSON.parse(process.env.COMPONENTS || '[]');
+            const dockerCommands = JSON.parse(process.env.DOCKER_COMMANDS || '{}');
+            const images = Object.fromEntries(Object.keys(dockerCommands).map(key => key.split('@')));
+            if (process.env.RELEASE_RESULT === 'success') {
+              for (const name of process.env.BUILD_COMPONENTS.split(',')) {
+                const version = process.env.VERSION;
+                commentBody += `\n- Release: [${name}-${version}](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/releases/tag/${name}-${version})\n`;
+              }
+            }
             for (const component of components) {
               const [name, version] = component.split(':');
-
-              commentBody += `- **${name}**: Version \`${version}\`\n`;
-              commentBody += `  - Release: [${name}-${version}](${{ github.server_url }}/${{ github.repository }}/releases/tag/${name}-${version})\n`;
-              commentBody += `  - Docker Image: \`${dockerCommands[name]}:${version}\`\n`;
-              commentBody += `  - Deploy with reply: \`#!deploy: ${name}:${version}\`\n\n`;
+              commentBody += `\n- **${name}**: Version \`${version}\`\n`;
+              commentBody += `  - Docker Image: \`${images[name]}:${version}\`\n`;
+              commentBody += `  - Deploy with reply: \`#!deploy: ${name}:${version}\`\n`;
             }
 
-            await github.rest.issues.createComment({
-              owner: '${{ github.repository_owner }}',
-              repo: '${{ github.repository }}'.split('/')[1],
-              issue_number: prNumber,
-              body: commentBody
-            });
+            for (const pr of prs) {
+              await github.rest.issues.createComment({
+                ...context.repo, issue_number: pr.number, body: commentBody
+              });
+            }
 
   deploy:
     name: Deploy Components
     
-    if: ${{ (github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, '#!skip-deploy!#') && github.ref == 'refs/heads/master' && needs.get-component-names.outputs.deployable-components != '') || (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_after_build == 'true') }}
+    if: ${{ !cancelled() && needs.build-docker-images.result == 'success' && needs.build-docker-images.outputs.components != '' && (needs.upload-artifacts.result == 'success' || needs.upload-artifacts.result == 'skipped') && ((github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, '#!skip-deploy!#') && github.ref == 'refs/heads/master' && needs.get-component-names.outputs.deployable-components != '') || (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_after_build == 'true')) }}
 
     needs: 
       - get-component-names
       - build-docker-images
+      - upload-artifacts
 
     runs-on: ubuntu-latest
 

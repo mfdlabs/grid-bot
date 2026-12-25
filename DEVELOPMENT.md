@@ -979,6 +979,7 @@ The normal `build.yml` workflow runs on pushes to `master` when relevant paths c
 ```text
 lib/**
 services/**
+tests/**
 .github/workflows/build.yml
 ```
 
@@ -991,9 +992,17 @@ The master build:
 5. Generates a version.
 6. Runs `dotnet publish`.
 7. Packages the component.
-8. Creates a GitHub release.
-9. Builds and pushes the Docker image.
-10. Tags the master image as `latest`.
+8. Runs tracked unit-test projects.
+9. Creates a GitHub release.
+10. Builds and pushes the Docker image.
+11. Tags the master image as `latest`.
+
+Unit-test projects are discovered by their `.csproj` paths containing
+`Tests.Unit`, `tests-unit`, `UnitTests`, `unit-tests`, or `Unit.Tests`
+(case-insensitive). If none are tracked, the test stage reports that tests
+were skipped and the pipeline continues. A failing test prevents release,
+image publishing, and deployment. For non-master builds, associated open PRs
+receive an update before publishing and a final build/test/release status.
 
 Component selection can be controlled through commit message markers:
 
