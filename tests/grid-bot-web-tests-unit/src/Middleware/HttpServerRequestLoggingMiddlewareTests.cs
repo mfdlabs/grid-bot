@@ -1,18 +1,16 @@
 namespace Grid.Bot.Web.Tests.Unit.Middleware;
 
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
-
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Routing.Patterns;
-using Microsoft.Extensions.Logging;
 
 using Xunit;
 
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
+
+using Grid.Testing;
 using Grid.Bot.Web.Middleware;
 
 /// <summary>
@@ -23,10 +21,11 @@ public sealed class HttpServerRequestLoggingMiddlewareTests
     /// <summary>
     /// Verifies that successful GET requests log structured completion fields.
     /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
     [Fact]
     public async Task Invoke_LogsSuccessfulGetWithStructuredFields()
     {
-        var logger = new CapturingLogger<HttpServerRequestLoggingMiddleware>();
+        var logger = new CapturingCategoryLogger<HttpServerRequestLoggingMiddleware>();
         var context = new DefaultHttpContext();
         context.Request.Method = "GET";
         context.Request.Path = "/v1/items";
@@ -60,10 +59,11 @@ public sealed class HttpServerRequestLoggingMiddlewareTests
     /// <summary>
     /// Verifies that failures preserve and rethrow the original exception.
     /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
     [Fact]
     public async Task Invoke_LogsFailureAndRethrowsException()
     {
-        var logger = new CapturingLogger<HttpServerRequestLoggingMiddleware>();
+        var logger = new CapturingCategoryLogger<HttpServerRequestLoggingMiddleware>();
         var context = new DefaultHttpContext();
         context.Request.Method = "POST";
         context.Request.Path = "/v1/items";
@@ -92,45 +92,4 @@ public sealed class HttpServerRequestLoggingMiddlewareTests
             EndpointMetadataCollection.Empty,
             route);
 
-    private sealed class CapturingLogger<T> : ILogger<T>
-    {
-        public List<LogEntry> Entries { get; } = [];
-
-        public IDisposable BeginScope<TState>(TState state)
-            where TState : notnull
-            => NullScope.Instance;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception exception,
-            Func<TState, Exception, string> formatter)
-        {
-            var fields = state is IEnumerable<KeyValuePair<string, object>> values
-                ? values
-                    .Where(pair => pair.Key != "{OriginalFormat}")
-                    .ToDictionary(pair => pair.Key, pair => pair.Value)
-                : new Dictionary<string, object>();
-
-            Entries.Add(new LogEntry(logLevel, eventId, exception, fields));
-        }
-    }
-
-    private sealed record LogEntry(
-        LogLevel Level,
-        EventId EventId,
-        Exception Exception,
-        Dictionary<string, object> Fields);
-
-    private sealed class NullScope : IDisposable
-    {
-        public static NullScope Instance { get; } = new();
-
-        public void Dispose()
-        {
-        }
-    }
 }

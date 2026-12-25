@@ -11,51 +11,13 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
+using Grid.Testing;
+
 /// <summary>
 /// Tests type placement conventions.
 /// </summary>
 public sealed class TypePlacementAnalyzerTests
 {
-    private sealed class ProjectOptions : AnalyzerConfigOptions
-    {
-        private readonly string _projectDirectory;
-
-        /// <summary>Creates project-directory analyzer options.</summary>
-        /// <param name="projectDirectory">The project directory.</param>
-        public ProjectOptions(string projectDirectory)
-        {
-            _projectDirectory = projectDirectory;
-        }
-
-        /// <inheritdoc />
-        public override bool TryGetValue(string key, out string value)
-        {
-            value = key == "build_property.MSBuildProjectDirectory" ? _projectDirectory : null;
-            return value != null;
-        }
-    }
-
-    private sealed class ProjectOptionsProvider : AnalyzerConfigOptionsProvider
-    {
-        private readonly AnalyzerConfigOptions _options;
-
-        /// <inheritdoc />
-        public override AnalyzerConfigOptions GlobalOptions => _options;
-
-        /// <summary>Creates a provider for project-directory analyzer options.</summary>
-        /// <param name="projectDirectory">The project directory.</param>
-        public ProjectOptionsProvider(string projectDirectory)
-        {
-            _options = new ProjectOptions(projectDirectory);
-        }
-
-        /// <inheritdoc />
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => _options;
-
-        /// <inheritdoc />
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => _options;
-    }
-
     private static async Task<ImmutableArray<Diagnostic>> Analyze(string source, string path, string projectDirectory = null)
     {
         var tree = CSharpSyntaxTree.ParseText(source, path: path);

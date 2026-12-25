@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.Logging;
 
+using Grid.Testing;
+
 using Xunit;
 
 using Grid.Bot.Web.Middleware;
@@ -26,7 +28,7 @@ public sealed class UnhandledExceptionMiddlewareTests
     [Fact]
     public async Task Invoke_LogsExceptionAndReturnsInternalServerError()
     {
-        var logger = new CapturingLogger<UnhandledExceptionMiddleware>();
+        var logger = new CapturingCategoryLogger<UnhandledExceptionMiddleware>();
         var context = new DefaultHttpContext();
         context.Response.Body = new MemoryStream();
         context.Request.Method = "POST";
@@ -66,45 +68,4 @@ public sealed class UnhandledExceptionMiddlewareTests
         return await new StreamReader(context.Response.Body).ReadToEndAsync();
     }
 
-    private sealed class CapturingLogger<T> : ILogger<T>
-    {
-        public List<LogEntry> Entries { get; } = [];
-
-        public IDisposable BeginScope<TState>(TState state)
-            where TState : notnull
-            => NullScope.Instance;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception exception,
-            Func<TState, Exception, string> formatter)
-        {
-            var fields = state is IEnumerable<KeyValuePair<string, object>> values
-                ? values
-                    .Where(pair => pair.Key != "{OriginalFormat}")
-                    .ToDictionary(pair => pair.Key, pair => pair.Value)
-                : new Dictionary<string, object>();
-
-            Entries.Add(new LogEntry(logLevel, eventId, exception, fields));
-        }
-    }
-
-    private sealed record LogEntry(
-        LogLevel Level,
-        EventId EventId,
-        Exception Exception,
-        Dictionary<string, object> Fields);
-
-    private sealed class NullScope : IDisposable
-    {
-        public static NullScope Instance { get; } = new();
-
-        public void Dispose()
-        {
-        }
-    }
 }

@@ -1,13 +1,12 @@
 namespace Grid.Bot.Events.Tests.Unit.Events;
 
 using System;
-using System.Collections.Generic;
-using System.Linq;
 
 using Microsoft.Extensions.Logging;
 
 using Xunit;
 
+using Grid.Testing;
 using Grid.Bot.Events;
 
 /// <summary>
@@ -21,7 +20,7 @@ public sealed class CommandExecutionLoggingTests
     [Fact]
     public void OnMessage_LogsStructuredRejection()
     {
-        var logger = new CapturingLogger<Grid.Bot.Events.OnMessage>();
+        var logger = new CapturingCategoryLogger<Grid.Bot.Events.OnMessage>();
 
         Grid.Bot.Events.OnMessage.LogRejected(logger, "status", "maintenance", 11, 22, "33", 4);
 
@@ -42,7 +41,7 @@ public sealed class CommandExecutionLoggingTests
     [Fact]
     public void OnMessage_LogsStructuredFailure()
     {
-        var logger = new CapturingLogger<Grid.Bot.Events.OnMessage>();
+        var logger = new CapturingCategoryLogger<Grid.Bot.Events.OnMessage>();
         var exception = new InvalidOperationException("failed");
 
         Grid.Bot.Events.OnMessage.LogFailure(logger, "status", "exception", 11, 22, "DM", 8, exception);
@@ -61,7 +60,7 @@ public sealed class CommandExecutionLoggingTests
     [Fact]
     public void OnMessage_LogsStructuredCompletion()
     {
-        var logger = new CapturingLogger<Grid.Bot.Events.OnMessage>();
+        var logger = new CapturingCategoryLogger<Grid.Bot.Events.OnMessage>();
 
         Grid.Bot.Events.OnMessage.LogCompletion(logger, "status", "success", 11, 22, "33", 12);
 
@@ -80,7 +79,7 @@ public sealed class CommandExecutionLoggingTests
     [Fact]
     public void OnCommandExecuted_LogsStructuredCompletion()
     {
-        var logger = new CapturingLogger<OnCommandExecuted>();
+        var logger = new CapturingCategoryLogger<OnCommandExecuted>();
 
         OnCommandExecuted.LogCompletion(
             logger,
@@ -111,7 +110,7 @@ public sealed class CommandExecutionLoggingTests
     [Fact]
     public void OnInteractionExecuted_LogsFailureOutcomeAndIdentifiers()
     {
-        var logger = new CapturingLogger<OnInteractionExecuted>();
+        var logger = new CapturingCategoryLogger<OnInteractionExecuted>();
 
         OnInteractionExecuted.LogCompletion(
             logger,
@@ -142,7 +141,7 @@ public sealed class CommandExecutionLoggingTests
     [Fact]
     public void OnInteraction_LogsStructuredRejection()
     {
-        var logger = new CapturingLogger<OnInteraction>();
+        var logger = new CapturingCategoryLogger<OnInteraction>();
 
         OnInteraction.LogRejected(logger, "ban", "ApplicationCommand", "blacklisted", 11, 22, 33, 4);
 
@@ -163,7 +162,7 @@ public sealed class CommandExecutionLoggingTests
     [Fact]
     public void OnInteraction_LogsStructuredStart()
     {
-        var logger = new CapturingLogger<OnInteraction>();
+        var logger = new CapturingCategoryLogger<OnInteraction>();
 
         OnInteraction.LogStarted(logger, "ban", "ApplicationCommand", 11, 22, null, 2);
 
@@ -181,7 +180,7 @@ public sealed class CommandExecutionLoggingTests
     [Fact]
     public void OnInteraction_LogsStructuredFailure()
     {
-        var logger = new CapturingLogger<OnInteraction>();
+        var logger = new CapturingCategoryLogger<OnInteraction>();
         var exception = new InvalidOperationException("failed");
 
         OnInteraction.LogFailure(logger, "ban", "ApplicationCommand", "exception", 11, 22, null, 8, exception);
@@ -200,7 +199,7 @@ public sealed class CommandExecutionLoggingTests
     [Fact]
     public void OnInteraction_LogsStructuredCompletion()
     {
-        var logger = new CapturingLogger<OnInteraction>();
+        var logger = new CapturingCategoryLogger<OnInteraction>();
 
         OnInteraction.LogCompletion(logger, "ban", "ApplicationCommand", "success", 11, 22, 33, 12);
 
@@ -214,45 +213,4 @@ public sealed class CommandExecutionLoggingTests
         Assert.Equal(12L, entry.Fields["duration_ms"]);
     }
 
-    private sealed class CapturingLogger<T> : ILogger<T>
-    {
-        public List<LogEntry> Entries { get; } = [];
-
-        public IDisposable BeginScope<TState>(TState state)
-            where TState : notnull
-            => NullScope.Instance;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception exception,
-            Func<TState, Exception, string> formatter)
-        {
-            var fields = state is IEnumerable<KeyValuePair<string, object>> values
-                ? values
-                    .Where(pair => pair.Key != "{OriginalFormat}")
-                    .ToDictionary(pair => pair.Key, pair => pair.Value)
-                : new Dictionary<string, object>();
-
-            Entries.Add(new LogEntry(logLevel, eventId, fields, exception));
-        }
-    }
-
-    private sealed record LogEntry(
-        LogLevel Level,
-        EventId EventId,
-        Dictionary<string, object> Fields,
-        Exception Exception);
-
-    private sealed class NullScope : IDisposable
-    {
-        public static NullScope Instance { get; } = new();
-
-        public void Dispose()
-        {
-        }
-    }
 }

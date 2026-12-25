@@ -4,9 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Xunit;
 
-using Grid.Bot.ClientSettings;
 using Grid.Bot.Extensions;
-
 
 /// <summary>
 /// Tests for <see cref="IServiceCollectionExtensions"/>.

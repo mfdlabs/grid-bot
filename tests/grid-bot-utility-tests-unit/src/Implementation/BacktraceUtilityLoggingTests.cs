@@ -1,13 +1,11 @@
 namespace Grid.Bot.Utility.Tests.Unit.Implementation;
 
 using System;
-using System.Collections.Generic;
-using System.Linq;
-
-using Microsoft.Extensions.Logging;
 
 using Xunit;
+using Microsoft.Extensions.Logging;
 
+using Grid.Testing;
 using Grid.Bot.Utility;
 
 /// <summary>
@@ -21,7 +19,7 @@ public sealed class BacktraceUtilityLoggingTests
     [Fact]
     public void LogExceptionUpload_LogsStructuredFields()
     {
-        var logger = new CapturingLogger();
+        var logger = new CapturingCategoryLogger<BacktraceUtility>();
 
         BacktraceUtility.LogExceptionUpload(logger, "success");
 
@@ -42,7 +40,7 @@ public sealed class BacktraceUtilityLoggingTests
     [Fact]
     public void LogLogFileUpload_FailureLogsExceptionAndFields()
     {
-        var logger = new CapturingLogger();
+        var logger = new CapturingCategoryLogger<BacktraceUtility>();
         var exception = new InvalidOperationException("upload failed");
 
         BacktraceUtility.LogLogFileUpload(logger, 3, true, "failure", exception);
@@ -63,7 +61,7 @@ public sealed class BacktraceUtilityLoggingTests
     [Fact]
     public void LogLogFileDelete_LogsStructuredFields()
     {
-        var logger = new CapturingLogger();
+        var logger = new CapturingCategoryLogger<BacktraceUtility>();
 
         BacktraceUtility.LogLogFileDelete(logger, 1, true, "success");
 
@@ -77,45 +75,4 @@ public sealed class BacktraceUtilityLoggingTests
         Assert.Equal("success", entry.Fields["outcome"]);
     }
 
-    private sealed class CapturingLogger : ILogger<BacktraceUtility>
-    {
-        public List<LogEntry> Entries { get; } = [];
-
-        public IDisposable BeginScope<TState>(TState state)
-            where TState : notnull
-            => NullScope.Instance;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception exception,
-            Func<TState, Exception, string> formatter)
-        {
-            var fields = state is IEnumerable<KeyValuePair<string, object>> values
-                ? values
-                    .Where(pair => pair.Key != "{OriginalFormat}")
-                    .ToDictionary(pair => pair.Key, pair => pair.Value)
-                : new Dictionary<string, object>();
-
-            Entries.Add(new LogEntry(logLevel, eventId, fields, exception));
-        }
-    }
-
-    private sealed record LogEntry(
-        LogLevel Level,
-        EventId EventId,
-        Dictionary<string, object> Fields,
-        Exception Exception);
-
-    private sealed class NullScope : IDisposable
-    {
-        public static NullScope Instance { get; } = new();
-
-        public void Dispose()
-        {
-        }
-    }
 }

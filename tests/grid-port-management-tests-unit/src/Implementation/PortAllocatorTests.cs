@@ -1,13 +1,15 @@
 namespace Grid.PortManagement.Tests.Unit.Implementation;
 
 using System;
-using System.Collections.Generic;
-using System.Linq;
-
-using Microsoft.Extensions.Logging;
 
 using Xunit;
+using Microsoft.Extensions.Logging;
 
+using Grid.Testing;
+
+/// <summary>
+/// Tests for the <see cref="PortAllocator"/> class.
+/// </summary>
 public sealed class PortAllocatorTests
 {
     /// <summary>
@@ -25,7 +27,7 @@ public sealed class PortAllocatorTests
     [Fact]
     public void FindNextAvailablePortReturnsPortInConfiguredRangeAndLogsStructuredOutcome()
     {
-        var logger = new CapturingLogger<PortAllocator>();
+        var logger = new CapturingCategoryLogger<PortAllocator>();
         var allocator = new PortAllocator(logger);
 
         var port = allocator.FindNextAvailablePort();
@@ -38,41 +40,4 @@ public sealed class PortAllocatorTests
         Assert.Contains("outcome", log.Fields.Keys);
     }
 
-    private sealed class CapturingLogger<T> : ILogger<T>
-    {
-        public List<LogEntry> Entries { get; } = [];
-
-        public IDisposable BeginScope<TState>(TState state)
-            where TState : notnull
-            => NullScope.Instance;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception exception,
-            Func<TState, Exception, string> formatter)
-        {
-            var fields = state is IEnumerable<KeyValuePair<string, object>> values
-                ? values
-                    .Where(pair => pair.Key != "{OriginalFormat}")
-                    .ToDictionary(pair => pair.Key, pair => pair.Value)
-                : new Dictionary<string, object>();
-
-            Entries.Add(new LogEntry(logLevel, fields));
-        }
-    }
-
-    private sealed record LogEntry(LogLevel Level, Dictionary<string, object> Fields);
-
-    private sealed class NullScope : IDisposable
-    {
-        public static NullScope Instance { get; } = new();
-
-        public void Dispose()
-        {
-        }
-    }
 }

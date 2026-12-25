@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../tools/grid-bot-analyzers/Grid.Bot.Analyzers.csproj" />
+    <ProjectReference Include="../../grid-testing/src/Grid.Testing.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />

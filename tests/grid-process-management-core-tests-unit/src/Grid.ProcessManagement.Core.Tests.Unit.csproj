@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../lib/grid/process-management-core/Grid.ProcessManagement.Core.csproj" />
+    <ProjectReference Include="../../grid-testing/src/Grid.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

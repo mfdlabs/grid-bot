@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../lib/grid/process-management-docker/Grid.ProcessManagement.Docker.csproj" />
+    <ProjectReference Include="../../grid-testing/src/Grid.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

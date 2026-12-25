@@ -1,12 +1,11 @@
 namespace Grid.Bot.Commands.Tests.Unit.Modules.Unified;
 
-using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Generic;
 
 using Xunit;
 
 using Grid.Bot.UnifiedCommands.Public;
-using Grid.Bot.Utility;
 
 /// <summary>
 /// Tests script execution correlation metadata.

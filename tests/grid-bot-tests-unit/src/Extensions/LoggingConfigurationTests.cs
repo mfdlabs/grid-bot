@@ -1,19 +1,18 @@
 namespace Grid.Bot.Tests.Unit.Extensions;
 
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net;
-using System.Net.Sockets;
+using System.Linq;
 using System.Text.Json;
-using System.Threading;
+using System.Diagnostics;
+using System.Net.Sockets;
 using System.Threading.Tasks;
+using System.Collections.Generic;
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
 
 using OpenTelemetry;
 using OpenTelemetry.Logs;
@@ -29,6 +28,29 @@ using Grid.Bot.Observability;
 /// </summary>
 public sealed class LoggingConfigurationTests
 {
+
+    private sealed class CapturingProcessor(List<LogRecord> records) : BaseProcessor<LogRecord>
+    {
+        public override void OnEnd(LogRecord data) => records.Add(data);
+    }
+
+    private sealed class TestOptionsMonitor<T>(T value) : IOptionsMonitor<T>
+        where T : class
+    {
+        private sealed class NoopDisposable : IDisposable
+        {
+            public void Dispose()
+            {
+            }
+        }
+
+        public T CurrentValue { get; } = value;
+
+        public T Get(string name) => CurrentValue;
+
+        public IDisposable OnChange(Action<T, string> listener) => new NoopDisposable();
+    }
+
     /// <summary>
     /// Verifies application logs are emitted as structured JSON with activity fields.
     /// </summary>
@@ -213,6 +235,7 @@ public sealed class LoggingConfigurationTests
     /// <summary>
     /// Verifies the OTLP HTTP exporter sends a payload to a reachable receiver.
     /// </summary>
+    /// <returns>A task representing the asynchronous operation.</returns>
     [Fact]
     public async Task CreateLoggerOptions_ExportsOverHttpProtobuf()
     {
@@ -287,27 +310,5 @@ public sealed class LoggingConfigurationTests
             "test-service",
             System.Text.Encoding.UTF8.GetString(payload),
             StringComparison.Ordinal);
-    }
-
-    private sealed class CapturingProcessor(List<LogRecord> records) : BaseProcessor<LogRecord>
-    {
-        public override void OnEnd(LogRecord data) => records.Add(data);
-    }
-
-    private sealed class TestOptionsMonitor<T>(T value) : IOptionsMonitor<T>
-        where T : class
-    {
-        public T CurrentValue { get; } = value;
-
-        public T Get(string name) => CurrentValue;
-
-        public IDisposable OnChange(Action<T, string> listener) => new NoopDisposable();
-
-        private sealed class NoopDisposable : IDisposable
-        {
-            public void Dispose()
-            {
-            }
-        }
     }
 }

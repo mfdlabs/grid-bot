@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../services/grid-bot/lib/observability/Grid.Bot.Observability.csproj" />
     <ProjectReference Include="../../../services/grid-bot/lib/web/Grid.Bot.Web.csproj" />
+    <ProjectReference Include="../../grid-testing/src/Grid.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

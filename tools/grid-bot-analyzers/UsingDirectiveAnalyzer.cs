@@ -71,6 +71,7 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
         var previousCategory = -1;
         var greatestCategory = -1;
         var longest = 0;
+        string previousRoot = null;
         var hasPreviousDirective = false;
         var previousGlobal = false;
 
@@ -84,6 +85,7 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
                 previousCategory = -1;
                 greatestCategory = -1;
                 longest = 0;
+                previousRoot = null;
             }
             hasPreviousDirective = true;
             previousGlobal = isGlobal;
@@ -94,6 +96,7 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
                 previous = null;
                 previousCategory = -1;
                 longest = 0;
+                previousRoot = null;
                 continue;
             }
 
@@ -108,25 +111,32 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
             {
                 var category = GetCategory(context, name, projectAssemblies, hasProjectReferences);
                 var blankLine = previous != null && HasBlankLine(text, previous, directive);
+                var root = GetRootName(name);
+                var sameNamespaceGroup = previous != null && !blankLine && root != null &&
+                    string.Equals(root, previousRoot, StringComparison.Ordinal);
+                if (blankLine)
+                    longest = 0;
+
                 if (category >= 0)
                 {
-                    if (category < greatestCategory)
+                    if (category < greatestCategory && !sameNamespaceGroup)
                     {
                         context.ReportDiagnostic(Diagnostic.Create(GroupRule, directive.GetLocation(),
                             "Order using groups as System, external packages, then project namespaces"));
                     }
 
-                    if (previous != null && previousCategory >= 0 && category != previousCategory && !blankLine)
+                    if (previous != null && previousCategory >= 0 && category != previousCategory && !blankLine &&
+                        !sameNamespaceGroup)
                     {
                         context.ReportDiagnostic(Diagnostic.Create(GroupRule, directive.GetLocation(),
                             "Separate different using groups with a blank line"));
                     }
 
-                    if (category != previousCategory)
+                    if (category != previousCategory && !sameNamespaceGroup)
                         longest = 0;
                     greatestCategory = Math.Max(greatestCategory, category);
                 }
-                else if (previous == null || blankLine || previousCategory >= 0)
+                else if (previous == null || blankLine || previousCategory >= 0 && !sameNamespaceGroup)
                 {
                     longest = 0;
                 }
@@ -137,10 +147,26 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
 
                 longest = Math.Max(longest, length);
                 previousCategory = category;
+                previousRoot = root;
             }
 
             previous = directive;
         }
+    }
+
+    private static string GetRootName(NameSyntax name)
+    {
+        while (name is QualifiedNameSyntax qualified)
+            name = qualified.Left;
+
+        if (name is AliasQualifiedNameSyntax alias)
+        {
+            return alias.Alias.Identifier.ValueText == "global"
+                ? alias.Name.Identifier.ValueText
+                : alias.Alias.Identifier.ValueText + "::" + alias.Name.Identifier.ValueText;
+        }
+
+        return (name as SimpleNameSyntax)?.Identifier.ValueText;
     }
 
     private static int GetCategory(

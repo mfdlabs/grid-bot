@@ -11,51 +11,13 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
+using Grid.Testing;
+
 /// <summary>
 /// Tests using directive conventions.
 /// </summary>
 public sealed class UsingDirectiveAnalyzerTests
 {
-    private sealed class ProjectOptions : AnalyzerConfigOptions
-    {
-        private readonly bool _includeProjectReferences;
-
-        /// <summary>Creates project-reference analyzer options.</summary>
-        /// <param name="includeProjectReferences">Whether project references are available.</param>
-        public ProjectOptions(bool includeProjectReferences)
-        {
-            _includeProjectReferences = includeProjectReferences;
-        }
-
-        /// <inheritdoc />
-        public override bool TryGetValue(string key, out string value)
-        {
-            value = _includeProjectReferences && key == "build_property.GridBotProjectAssemblies" ? "Project.Lib" : null;
-            return value != null;
-        }
-    }
-
-    private sealed class ProjectOptionsProvider : AnalyzerConfigOptionsProvider
-    {
-        private readonly AnalyzerConfigOptions _options;
-
-        /// <inheritdoc />
-        public override AnalyzerConfigOptions GlobalOptions => _options;
-
-        /// <summary>Creates a provider for project-reference analyzer options.</summary>
-        /// <param name="includeProjectReferences">Whether project references are available.</param>
-        public ProjectOptionsProvider(bool includeProjectReferences = true)
-        {
-            _options = new ProjectOptions(includeProjectReferences);
-        }
-
-        /// <inheritdoc />
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => _options;
-
-        /// <inheritdoc />
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => _options;
-    }
-
     private static async Task<ImmutableArray<Diagnostic>> Analyze(string source)
     {
         var tree = CSharpSyntaxTree.ParseText(source);
@@ -77,10 +39,15 @@ public sealed class UsingDirectiveAnalyzerTests
     {
         var core = MetadataReference.CreateFromFile(typeof(object).Assembly.Location);
         var project = CSharpCompilation.Create("Project.Lib",
-            new[] { CSharpSyntaxTree.ParseText("namespace Project.Tools { public static class Tool {} }") },
+            new[] { CSharpSyntaxTree.ParseText("namespace Project.Tools { public static class Tool {} } " +
+                "namespace Grid.PortManagement { public class Port {} } " +
+                "namespace Grid.ProcessManagement { public class Process {} } " +
+                "namespace Grid.ProcessManagement.Core { public class Core {} }") },
             new[] { core });
         var external = CSharpCompilation.Create("External.Lib",
-            new[] { CSharpSyntaxTree.ParseText("namespace External.Tools { public static class Tool {} }") },
+            new[] { CSharpSyntaxTree.ParseText("namespace External.Tools { public static class Tool {} } " +
+                "namespace Grid.ProcessManagement.Docker { public class Docker {} } " +
+                "namespace Gridish { public class Other {} }") },
             new[] { core });
         var compilation = CSharpCompilation.Create("Current.Project")
             .AddSyntaxTrees(CSharpSyntaxTree.ParseText(source))
@@ -163,15 +130,39 @@ public sealed class UsingDirectiveAnalyzerTests
     }
 
     /// <summary>
-    /// Checks length across separated blocks of the same dependency group.
+    /// Checks that separated namespace groups have independent length ordering.
     /// </summary>
     /// <returns>A task representing the test.</returns>
     [Fact]
-    public async Task LengthOrderingSpansBlocksInTheSameGroup()
+    public async Task LengthOrderingRestartsForSeparatedGroups()
     {
         var diagnostics = await AnalyzeGroups("using System.Collections.Generic;\n\nusing System;");
 
-        Assert.Single(diagnostics, diagnostic => diagnostic.Id == "GRID001");
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "GRID001");
+    }
+
+    /// <summary>
+    /// Checks namespace groups that span project and external dependencies.
+    /// </summary>
+    /// <param name="source">The using directives to analyze.</param>
+    /// <param name="lengthWarnings">The expected number of length warnings.</param>
+    /// <param name="groupWarnings">The expected number of group warnings.</param>
+    /// <returns>A task representing the test.</returns>
+    [Theory]
+    [InlineData("using Grid.PortManagement;\nusing Grid.ProcessManagement;\nusing Grid.ProcessManagement.Core;\nusing Grid.ProcessManagement.Docker;", 0, 0)]
+    [InlineData("using Grid.ProcessManagement;\nusing Grid.ProcessManagement.Core;\nusing Grid.ProcessManagement.Docker;", 0, 0)]
+    [InlineData("using Grid;\nusing Grid.ProcessManagement;\nusing Grid.ProcessManagement.Core;\nusing Grid.ProcessManagement.Docker;", 0, 0)]
+    [InlineData("using Grid.ProcessManagement.Docker;\nusing Grid.ProcessManagement;", 1, 0)]
+    [InlineData("using Grid.ProcessManagement.Docker;\n\nusing Grid.PortManagement;", 0, 0)]
+    [InlineData("using Grid.ProcessManagement.Core;\n\nusing Grid.PortManagement;", 0, 0)]
+    [InlineData("using Grid.PortManagement;\nusing Gridish;", 0, 2)]
+    [InlineData("using global::Grid.ProcessManagement;\nusing Grid.ProcessManagement.Docker;", 1, 0)]
+    public async Task SharedNamespaceGroupsAllowMixedDependencies(string source, int lengthWarnings, int groupWarnings)
+    {
+        var diagnostics = await AnalyzeGroups(source);
+
+        Assert.Equal(lengthWarnings, diagnostics.Count(diagnostic => diagnostic.Id == "GRID001"));
+        Assert.Equal(groupWarnings, diagnostics.Count(diagnostic => diagnostic.Id == "GRID009"));
     }
 
     /// <summary>

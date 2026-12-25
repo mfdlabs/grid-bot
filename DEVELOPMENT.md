@@ -495,9 +495,10 @@ Delegate XML documentation follows the same rules as public methods, including t
   1. `System`
   2. NuGet packages
   3. Project namespaces
+- You may also group namespaces by a shared prefix, from their base namespace up to their common namespace. A namespace group may contain both project and external dependencies.
 - Within each group, order namespace names by length: shortest names first and longest names last. Equal-length names may be ordered either way.
-- Separate using groups with a blank line.
-- Put project-related namespaces after third-party and NuGet namespaces, and apply the same length-based ordering within that project namespace group.
+- Separate using groups with a blank line; length ordering restarts in each group.
+- Otherwise, put project-related namespaces after third-party and NuGet namespaces.
 - Place all `using x = y` alias directives together after regular namespace `using` directives in the same scope and its nested namespace scopes. Sibling block namespaces are independent. Global using directives form a separate preceding section because C# requires them before non-global usings; place global aliases last within that section.
 - Use aliases only when they improve clarity or resolve naming conflicts. For aliases already used in this repository, see [`IClientSettingsFactory.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/client-settings/Interfaces/IClientSettingsFactory.cs), [`IServiceCollectionExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/src/Extensions/IServiceCollectionExtensions.cs), [`ExecuteScript.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/commands/Modules/Unified/ExecuteScript.cs), and [`ProcessExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/lib/grid/process-management/Extensions/ProcessExtensions.cs).
 
@@ -531,6 +532,8 @@ public interface IExampleClientSettings
     IDictionary<string, Secrets> Settings { get; }
 }
 ```
+
+For example, `Grid.PortManagement` and `Grid.ProcessManagement.Core` can be grouped under `Grid`; `Grid.ProcessManagement` and `Grid.ProcessManagement.Core` can instead be grouped under `Grid.ProcessManagement`. Adding `using Grid;` to the latter group makes `Grid` its shared prefix.
 
 ### Type structure
 
@@ -585,7 +588,7 @@ Projects, including unit tests, generate XML documentation and report missing do
 
 `GRID007` warns about the documented class-member kind order, and `GRID008` warns about the accessibility order of fields and properties, including indexers. These checks run separately for each class or record-class declaration, including nested classes; they do not compare separate partial declarations. Combined protected accessibilities are treated as protected, while internal-only members are not assigned an accessibility position. Events, operators, and destructors are not ordered by these rules. Constructors and methods are not sorted by accessibility.
 
-`GRID009` checks the order and blank-line separation of using groups using resolved symbols and project-reference assemblies. Namespaces shared by project and external assemblies are treated as external; unresolved names cannot be classified. The standard using organizer does not implement the required length ordering.
+`GRID009` checks the order and blank-line separation of dependency groups using resolved symbols and project-reference assemblies, while allowing contiguous namespaces with the same base namespace to share a group across dependency categories. Namespaces shared by project and external assemblies are treated as external for dependency classification; unresolved names cannot be classified. The standard using organizer does not implement the required length ordering.
 
 `GRID010` checks public and protected declarations for nonempty summaries and applicable parameter, type parameter, and return documentation, excluding declarations within internal or private types. `GRID011` checks explicitly thrown exceptions that are not caught locally; it does not infer exceptions from called methods. A full, root-level `<inheritdoc />` satisfies both checks, while selective inheritance with `path` or `select` does not. Generated code is excluded from these analyzer checks. Missing documentation is reported before missing exception details.
 

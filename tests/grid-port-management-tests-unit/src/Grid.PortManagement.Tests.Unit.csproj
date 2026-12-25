@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../lib/grid/port-management/Grid.PortManagement.csproj" />
+    <ProjectReference Include="../../grid-testing/src/Grid.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
