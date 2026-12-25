@@ -15,7 +15,6 @@ using Backtrace;
 using Backtrace.Model;
 using Backtrace.Interfaces;
 
-using Logging;
 using StructuredLogger = Microsoft.Extensions.Logging.ILogger;
 using StructuredEventId = Microsoft.Extensions.Logging.EventId;
 using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
@@ -25,7 +24,12 @@ using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
 /// </summary>
 public class BacktraceUtility : IBacktraceUtility
 {
-    private readonly ILogger _logger;
+    private static string LogFileDirectory =>
+        Environment.GetEnvironmentVariable("DEFAULT_LOG_FILE_DIRECTORY")
+        ?? (Path.DirectorySeparatorChar == '/'
+            ? Path.Combine(Path.GetTempPath(), "mfdlabs", "logs")
+            : Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "MFDLABS", "Logs"));
+
     private readonly Microsoft.Extensions.Logging.ILogger<BacktraceUtility> _structuredLogger;
     private readonly BacktraceClient _client;
 
@@ -38,23 +42,19 @@ public class BacktraceUtility : IBacktraceUtility
     /// <summary>
     /// Construct a new instance of <see cref="BacktraceUtility"/>.
     /// </summary>
-    /// <param name="logger">The <see cref="ILogger"/>.</param>
     /// <param name="backtraceOptions">The <see cref="BacktraceOptions"/>.</param>
     /// <param name="structuredLogger">The structured logger.</param>
     /// <exception cref="ArgumentNullException">
     /// - <paramref name="backtraceOptions"/> cannot be null.
-    /// - <paramref name="logger"/> cannot be null.
     /// - <paramref name="structuredLogger"/> cannot be null.
     /// </exception>
     public BacktraceUtility(
-        ILogger logger,
         Microsoft.Extensions.Logging.ILogger<BacktraceUtility> structuredLogger,
         IOptionsMonitor<BacktraceOptions> backtraceOptions)
     {
         if (backtraceOptions == null)
             throw new ArgumentNullException(nameof(backtraceOptions));
             
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _structuredLogger = structuredLogger ?? throw new ArgumentNullException(nameof(structuredLogger));
 
         var backtraceSettings = backtraceOptions.CurrentValue;
@@ -121,7 +121,7 @@ public class BacktraceUtility : IBacktraceUtility
         try
         {
             logFiles = (
-                from file in Directory.EnumerateFiles(Logger.LogFileBaseDirectory)
+                from file in Directory.EnumerateFiles(LogFileDirectory)
                 // Do not include files that are in use.
                 where File.Exists(file) && !IsFileLocked(file)
                 select file
@@ -156,8 +156,6 @@ public class BacktraceUtility : IBacktraceUtility
         {
             foreach (var logFile in logFiles)
             {
-                if (logFile == _logger.FullyQualifiedFileName) continue;
-                
                 try
                 {
                     File.Delete(logFile);

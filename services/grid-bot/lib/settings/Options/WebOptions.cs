@@ -1,6 +1,6 @@
 namespace Grid.Bot;
 
-using Logging;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 /// <summary>
 /// Options for the web server.

@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 
 using Newtonsoft.Json;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 using Utility;
 using Extensions;
 
@@ -45,7 +45,7 @@ public class Avatar
     private const string _getAvatarFetchPlaceIdKey = "placeId";
     private const string _getAvatarFetchUrlFormat = $"{{0}}/v1/users/{{1}}/avatar";
 
-    private readonly ILogger _logger;
+    private readonly ILogger<Avatar> _logger;
     private readonly IOptionsMonitor<AvatarOptions> _options;
 
     private AvatarOptions _settings => _options.CurrentValue;
@@ -59,7 +59,7 @@ public class Avatar
     /// <param name="logger">The <see cref="ILogger" /></param>
     /// <param name="options">The <see cref="AvatarOptions" /></param>
     /// <param name="httpClientFactory">The <see cref="IHttpClientFactory" /></param>
-    public Avatar(ILogger logger, IOptionsMonitor<AvatarOptions> options, IHttpClientFactory httpClientFactory)
+    public Avatar(ILogger<Avatar> logger, IOptionsMonitor<AvatarOptions> options, IHttpClientFactory httpClientFactory)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -122,7 +122,7 @@ public class Avatar
             ConstructAvatarCacheKey(userId, placeId),
             (key) => 
             {    
-                _logger.Information("Cache miss for user {0} in place {1}", userId, placeId);
+                _logger.LogInformation("Cache miss for user {user_id} in place {place_id}", userId, placeId);
 
                 using var httpClient = _httpClientFactory.CreateClient();
                 var url = string.Format(_getAvatarFetchUrlFormat, _settings.AvatarApiUrl, userId);
@@ -136,7 +136,7 @@ public class Avatar
 
                 if (avatarModel == null)
                 {
-                    _logger.Warning("Failed to fetch avatar for user {0} in place {1}: No data returned", userId, placeId);
+                    _logger.LogWarning("Failed to fetch avatar for user {user_id} in place {place_id}: no data returned", userId, placeId);
 
                     return null;
                 }

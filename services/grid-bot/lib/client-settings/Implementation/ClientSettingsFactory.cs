@@ -20,11 +20,8 @@ using Grid.Bot.Telemetry;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 
-using Logging;
-
 using Internal;
 
-using CustomLogger = Logging.ILogger;
 
 // Simplify these long ass types
 using Secrets = System.Collections.Generic.IDictionary<string, object>;
@@ -41,7 +38,6 @@ public class ClientSettingsFactory : IClientSettingsFactory
 
     private readonly IOptionsMonitor<ClientSettingsOptions> _options;
     private readonly IVaultClient _client;
-    private readonly CustomLogger _logger;
     private readonly Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> _structuredLogger;
     private readonly LazyWithRetry<CachedValues> _settingsCacheRefreshAhead;
 
@@ -63,12 +59,11 @@ public class ClientSettingsFactory : IClientSettingsFactory
     /// class.
     /// </summary>
     /// <param name="client">The <see cref="IVaultClient"/>.</param>
-    /// <param name="logger">The <see cref="Logging.ILogger"/>.</param>
     /// <param name="structuredLogger">The structured logger.</param>
     /// <param name="options">The <see cref="ClientSettingsOptions"/>.</param>
     /// <exception cref="ArgumentNullException">
     /// - <paramref name="client"/> is <see langword="null"/>, only when <see cref="ClientSettingsOptions.ClientSettingsViaVault"/> is <see langword="true"/>.
-    /// - <paramref name="logger"/> is <see langword="null"/>.
+    /// - <paramref name="structuredLogger"/> is <see langword="null"/>.
     /// - <paramref name="options"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException"><see cref="ClientSettingsOptions.ClientSettingsVaultMount"/> is <see
@@ -77,13 +72,11 @@ public class ClientSettingsFactory : IClientSettingsFactory
     /// less than <see cref="TimeSpan.Zero"/>.</exception>
     public ClientSettingsFactory(
       IVaultClient client,
-      CustomLogger logger,
       IOptionsMonitor<ClientSettingsOptions> options,
       Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> structuredLogger
     )
     {
         _client = client;
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _structuredLogger = structuredLogger ?? throw new ArgumentNullException(nameof(structuredLogger));
         _options = options ?? throw new ArgumentNullException(nameof(options));
 
@@ -101,7 +94,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
         _mount = settings.ClientSettingsVaultMount;
         _path = settings.ClientSettingsVaultPath ?? "/";
 
-        _settingsCacheRefreshAhead = new LazyWithRetry<CachedValues>(() => CachedValues.ConstructAndPopulate(settings.ClientSettingsRefreshInterval, DoRefreshAsync));
+        _settingsCacheRefreshAhead = new LazyWithRetry<CachedValues>(() => CachedValues.ConstructAndPopulate(settings.ClientSettingsRefreshInterval, DoRefreshAsync, _structuredLogger));
     }
 
     private Dictionary<string, object> ParseSecrets(Secrets secrets, MetaData metadata)
@@ -127,7 +120,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
         {
             if (entry.Value is not JsonElement el)
             {
-                _logger?.Verbose("Skipping setting '{0}' because it is not a string!", entry.Key);
+                _structuredLogger.LogTrace("Skipping setting '{setting}' because it is not a string.", entry.Key);
 
                 continue;
             }
@@ -140,7 +133,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
                 // if not present just return as-is
                 if (metadata == null || !metadata.TryGetValue(entry.Key, out var type))
                 {
-                    _logger?.Verbose("Skipping setting '{0}' because it is not prefixed and has no metadata!", entry.Key);
+                    _structuredLogger.LogTrace("Skipping setting '{setting}' because it is not prefixed and has no metadata.", entry.Key);
 
                     settings.Add(entry.Key, str);
 
@@ -149,7 +142,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
 
                 if (!Enum.TryParse<ClientSettingType>(type, true, out var settingType))
                 {
-                    _logger?.Verbose("Failed to parse setting type '{0}' for setting '{1}'! Defaulting to string.", type, entry.Key);
+                    _structuredLogger.LogTrace("Failed to parse setting type '{type}' for setting '{setting}'; defaulting to string.", type, entry.Key);
 
                     settingType = ClientSettingType.String;
                 }
@@ -165,14 +158,14 @@ public class ClientSettingsFactory : IClientSettingsFactory
                         if (bool.TryParse(str, out var boolValue))
                             settings.Add(entry.Key, boolValue);
                         else
-                            _logger?.Verbose("Failed to parse setting '{0}' as a bool!", entry.Key);
+                            _structuredLogger.LogTrace("Failed to parse setting '{setting}' as a bool.", entry.Key);
 
                         break;
                     case ClientSettingType.Int:
                         if (int.TryParse(str, out var intValue))
                             settings.Add(entry.Key, intValue);
                         else
-                            _logger?.Verbose("Failed to parse setting '{0}' as an int!", entry.Key);
+                            _structuredLogger.LogTrace("Failed to parse setting '{setting}' as an int.", entry.Key);
 
                         break;
                 }
@@ -187,14 +180,14 @@ public class ClientSettingsFactory : IClientSettingsFactory
                     if (bool.TryParse(str, out var boolValue))
                         settings.Add(entry.Key, boolValue);
                     else
-                        _logger?.Verbose("Failed to parse setting '{0}' as a bool!", entry.Key);
+                        _structuredLogger.LogTrace("Failed to parse setting '{setting}' as a bool.", entry.Key);
 
                     break;
                 case ClientSettingType.Int when !ClientSettingsNameHelper.IsFilteredSetting(entry.Key):
                     if (int.TryParse(str, out var intValue))
                         settings.Add(entry.Key, intValue);
                     else
-                        _logger?.Verbose("Failed to parse setting '{0}' as an int!", entry.Key);
+                        _structuredLogger.LogTrace("Failed to parse setting '{setting}' as an int.", entry.Key);
 
                     break;
                 case ClientSettingType.String:
@@ -214,13 +207,13 @@ public class ClientSettingsFactory : IClientSettingsFactory
 
         if (_settings.ClientSettingsViaVault)
         {
-            _logger?.Debug("Refreshing settings from vault at path '{0}/{1}'", _mount, _path);
+            _structuredLogger.LogDebug("Refreshing settings from vault at path '{mount}/{path}'", _mount, _path);
 
             // List all the keys in the path
             var keys = await _client.V1.Secrets.KeyValue.V2.ReadSecretPathsAsync(mountPoint: _mount, path: _path).ConfigureAwait(false);
             if (keys.Data == null || keys.Data.Keys?.Count() == 0)
             {
-                _logger?.Debug("No keys found at path '{0}/{1}'", _mount, _path);
+                _structuredLogger.LogDebug("No keys found at path '{mount}/{path}'", _mount, _path);
 
                 return data;
             }
@@ -239,7 +232,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
 
         if (!File.Exists(_settings.ClientSettingsFilePath))
         {
-            _logger?.Debug("No file was found at the path '{0}'", _settings.ClientSettingsFilePath);
+            _structuredLogger.LogDebug("No file was found at the path '{path}'", _settings.ClientSettingsFilePath);
 
             return data;
         }
@@ -271,7 +264,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
 
         if (_settings.ClientSettingsViaVault)
         {
-            _logger?.Debug("Writiting settings to vault at path '{0}/{1}/{2}'",
+            _structuredLogger.LogDebug("Writing settings to vault at path '{mount}/{path}/{application}'",
                            _mount, _path, applicationName);
 
             _client.V1.Secrets.KeyValue.V2.WriteSecretAsync(
@@ -301,7 +294,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
 
     private async Task<IDictionary<string, Secrets>> DoRefreshAsync(IDictionary<string, Secrets> oldSettings)
     {
-        _logger?.Debug("Refreshing settings, FromVault = {0}", _settings.ClientSettingsViaVault);
+        _structuredLogger.LogDebug("Refreshing settings; from_vault={from_vault}", _settings.ClientSettingsViaVault);
         LogRefreshStarted(_structuredLogger, _settings.ClientSettingsViaVault);
 
         var settings = new Dictionary<string, Secrets>();
@@ -332,7 +325,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
         }
         catch (VaultApiException ex)
         {
-            _logger?.Error(ex);
+            _structuredLogger.LogError(ex, "Client settings refresh failed.");
             LogRefreshFailed(_structuredLogger, stopwatch.Elapsed, ex);
 
             return settings;
@@ -417,7 +410,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
 
             if (!_settingsCacheRefreshAhead.LazyValue.Value.TryGetValue(application, out var settings) && !hasDependencies)
             {
-                _logger?.Debug("Settings for application '{0}' not found!", application);
+                _structuredLogger.LogDebug("Settings for application '{application}' not found.", application);
 
                 return null;
             }
@@ -433,12 +426,12 @@ public class ClientSettingsFactory : IClientSettingsFactory
                 {
                     if (!_settingsCacheRefreshAhead.LazyValue.Value.TryGetValue(dependency, out var dependencySettings))
                     {
-                        _logger?.Debug("Dependency '{0}' for application '{1}' not found!", dependency, application);
+                        _structuredLogger.LogDebug("Dependency '{dependency}' for application '{application}' not found.", dependency, application);
 
                         continue;
                     }
 
-                    _logger?.Debug("Dependency '{0}' for application '{1}' found!", dependency, application);
+                    _structuredLogger.LogDebug("Dependency '{dependency}' for application '{application}' found.", dependency, application);
                     _settingsReadCounter.WithLabels(dependency).Inc();
 
                     dependenciesToMerge.Add(dependencySettings);
@@ -446,7 +439,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
 
                 if (dependenciesToMerge.Count > 0)
                 {
-                    _logger?.Debug("Merging settings for application '{0}' with dependencies: {1}", application, string.Join(", ", dependencyNames));
+                    _structuredLogger.LogDebug("Merging settings for application '{application}' with dependencies: {dependencies}", application, string.Join(", ", dependencyNames));
 
                     var mergedSettings = new Dictionary<string, object>(settings);
 
@@ -520,7 +513,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
         }
         catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
         {
-            _logger?.Error(ex);
+            _structuredLogger.LogError(ex, "Client setting conversion failed.");
 
             throw new InvalidCastException(string.Format(
                 "Failed to cast setting '{0}' for application '{1}' to type '{2}'!", 
@@ -563,7 +556,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
         }
         catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
         {
-            _logger?.Error(ex);
+            _structuredLogger.LogError(ex, "Filtered client setting conversion failed.");
 
             throw new InvalidCastException(string.Format(
                 "Failed to cast setting '{0}' for application '{1}' to type '{2}'!", 
@@ -589,7 +582,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
         {
             if (!_supportedTypes.Contains(kvp.Value.GetType()))
             {
-                _logger.Warning("{0}.{1} is not a valid type, skipping!", application, kvp.Key);
+                _structuredLogger.LogWarning("{application}.{setting} is not a valid type; skipping.", application, kvp.Key);
 
                 continue;
             }
@@ -614,7 +607,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
         }
         catch (Exception ex)
         {
-            _logger.Error(ex);
+            _structuredLogger.LogError(ex, "Client settings write failed.");
             LogWriteFailed(_structuredLogger, application, settings.Count, ex);
 
             throw;

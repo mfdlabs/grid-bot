@@ -2,7 +2,7 @@ namespace Grid.Bot;
 
 using System;
 
-using Logging;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 /// <summary>
 /// Options for global entrypoint settings.

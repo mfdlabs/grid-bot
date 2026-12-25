@@ -150,7 +150,7 @@ public partial class OnMessage(
         if (!GetAllowedCommandRegex().IsMatch(commandName)) return;
         if (!_commandAliases.Contains(commandName.ToLowerInvariant())) return;
 
-        using var logger = _loggerFactory.CreateLogger(message);
+        using var loggerScope = _logger.BeginScope(_loggerFactory.CreateContext(message));
         var commandStopwatch = Stopwatch.StartNew();
         var guildId = GetGuildId(message);
 
@@ -181,10 +181,9 @@ public partial class OnMessage(
                 GridBotMetrics.Requests.Rejected.WithLabels(MetricLabelValues.Source.Message, MetricLabelValues.RejectionReason.Maintenance).Inc();
                 GridBotMetrics.Commands.Executions.WithLabels(metricCommandName, MetricOutcomes.Rejected).Inc();
 
-                logger.Warning(
-                    "User tried to use the command '{0}', but maintenance is enabled.",
-                    commandName
-                );
+                _logger.LogWarning(
+                    "User tried to use the command {command_name}, but maintenance is enabled",
+                    commandName);
                 LogRejected(
                     _logger,
                     commandName,
@@ -217,7 +216,7 @@ public partial class OnMessage(
             GridBotMetrics.Requests.Rejected.WithLabels(MetricLabelValues.Source.Message, MetricLabelValues.RejectionReason.Blacklisted).Inc();
             GridBotMetrics.Commands.Executions.WithLabels(metricCommandName, MetricOutcomes.Rejected).Inc();
 
-            logger.Warning("Blacklisted user tried to use the bot.");
+            _logger.LogWarning("Blacklisted user tried to use the bot.");
             LogRejected(
                 _logger,
                 commandName,
@@ -237,7 +236,7 @@ public partial class OnMessage(
             }
             catch (Exception ex)
             {
-                logger.Error("Failed to send blacklisted user a DM because: {0}", ex);
+                _logger.LogError(ex, "Failed to send blacklisted user a DM");
             }
 
             return;
@@ -317,9 +316,10 @@ public partial class OnMessage(
                 outcome = MetricOutcomes.Timeout;
                 failureException = timeoutException;
 
-                using var timeoutLogger = _loggerFactory.CreateLogger(message);
-
-                timeoutLogger.Warning("Command '{0}' exceeded the execution timeout of {1} and was abandoned.", metricCommandName, _commandsSettings.CommandExecutionTimeout);
+                _logger.LogWarning(
+                    "Command '{command_name}' exceeded the execution timeout of {timeout} and was abandoned",
+                    metricCommandName,
+                    _commandsSettings.CommandExecutionTimeout);
 
                 try
                 {
@@ -327,7 +327,7 @@ public partial class OnMessage(
                 }
                 catch (Exception ex)
                 {
-                    timeoutLogger.Error("Failed to notify the user of the command timeout because: {0}", ex);
+                    _logger.LogError(ex, "Failed to notify the user of the command timeout");
                 }
             }
             catch (Exception ex)

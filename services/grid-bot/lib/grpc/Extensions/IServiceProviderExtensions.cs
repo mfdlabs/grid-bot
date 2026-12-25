@@ -15,7 +15,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Discord.WebSocket;
 
-using Logging;
 using Utility;
 
 using StructuredLogger = Microsoft.Extensions.Logging.ILogger<GridBotGrpcServer>;
@@ -41,16 +40,13 @@ public static class IServiceProviderExtensions
     {
         var grpcOptions = services.GetRequiredService<IOptionsMonitor<GrpcOptions>>();
         var grpcSettings = grpcOptions.CurrentValue;
-        var logger = new Logger(
-            name: grpcSettings.GrpcServerLoggerName,
-            logLevelGetter: () => grpcOptions.CurrentValue.GrpcServerLoggerLevel,
-            logToConsole: true,
-            logToFileSystem: false
-        );
+        var logger = services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Grid.Bot.Grpc");
 
         if (!grpcSettings.GridBotGrpcServerEnabled)
         {
-            logger.Warning("The grid-bot gRPC server is disabled in settings, not starting gRPC server!");
+            logger.LogWarning("The grid-bot gRPC server is disabled in settings, not starting gRPC server");
 
             return;
         }
@@ -61,12 +57,14 @@ public static class IServiceProviderExtensions
 
         var client = services.GetRequiredService<DiscordShardedClient>();
         
-        logger.Information("Starting gRPC server on {0}", grpcSettings.GridBotGrpcServerEndpoint);
+        logger.LogInformation(
+            "Starting gRPC server; endpoint={endpoint}",
+            grpcSettings.GridBotGrpcServerEndpoint);
 
         var builder = WebApplication.CreateBuilder([.. args]);
 
         builder.Logging.ClearProviders();
-        builder.Logging.AddProvider(new MicrosoftLoggerProvider(logger));
+        builder.Logging.AddConsole();
 
         StructuredLogger structuredLogger = null;
 
@@ -100,7 +98,10 @@ public static class IServiceProviderExtensions
                     }
                     catch (Exception ex)
                     {
-                        logger.Warning("Failed to configure gRPC with HTTPS because: {0}. Will resort to insecure host instead!", ex.Message);
+                        logger.LogWarning(
+                            ex,
+                            "Failed to configure gRPC with HTTPS; endpoint={endpoint}, outcome=fallback",
+                            grpcSettings.GridBotGrpcServerEndpoint);
                         LogTlsFallback(
                             structuredLogger,
                             grpcSettings.GridBotGrpcServerEndpoint,

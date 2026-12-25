@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Collections.Generic;
 
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 using VaultSharp.Core;
 
@@ -44,18 +45,19 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
     /// <inheritdoc cref="ConfigurationProvider.Load"/>
     public override void Load()
     {
-        _source.Logger?.Information(
-            "Vault configuration load started; mount={0}, secret_count={1}, optional={2}",
+        _source.Logger?.LogInformation(
+            "Vault configuration load started; mount={mount}, secret_count={secret_count}, optional={optional}",
             _source.Mount,
             _source.Secrets.Count,
             _source.Optional);
 
         Data = ReadAll(throwOnError: !_source.Optional);
 
-        _source.Logger?.Information(
-            "Vault configuration load completed; mount={0}, key_count={1}, outcome=loaded",
+        _source.Logger?.LogInformation(
+            "Vault configuration load completed; mount={mount}, key_count={key_count}, outcome={outcome}",
             _source.Mount,
-            Data.Count);
+            Data.Count,
+            "loaded");
     }
 
     private void Reload()
@@ -68,10 +70,11 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
 
             if (SameAs(data))
             {
-                _source.Logger?.Verbose(
-                    "Vault configuration refresh completed; mount={0}, key_count={1}, outcome=unchanged",
+                _source.Logger?.LogTrace(
+                    "Vault configuration refresh completed; mount={mount}, key_count={key_count}, outcome={outcome}",
                     _source.Mount,
-                    data.Count);
+                    data.Count,
+                    "unchanged");
 
                 return;
             }
@@ -79,16 +82,19 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
             Data = data;
             OnReload();
 
-            _source.Logger?.Information(
-                "Vault configuration refresh completed; mount={0}, key_count={1}, outcome=updated",
+            _source.Logger?.LogInformation(
+                "Vault configuration refresh completed; mount={mount}, key_count={key_count}, outcome={outcome}",
                 _source.Mount,
-                data.Count);
+                data.Count,
+                "updated");
         }
         catch (Exception ex)
         {
-            _source.Logger?.Error(
+            _source.Logger?.LogError(
                 ex,
-                $"Vault configuration refresh failed; mount={_source.Mount}, outcome=retained");
+                "Vault configuration refresh failed; mount={mount}, outcome={outcome}",
+                _source.Mount,
+                "retained");
         }
     }
 
@@ -122,9 +128,12 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
             {
                 if (throwOnError) throw;
 
-                _source.Logger?.Error(
+                _source.Logger?.LogError(
                     ex,
-                    $"Vault configuration secret read failed; mount={_source.Mount}, path={path}, outcome=retained");
+                    "Vault configuration secret read failed; mount={mount}, path={path}, outcome={outcome}",
+                    _source.Mount,
+                    path,
+                    "retained");
 
                 // A failing path keeps its last known good values.
                 values = _lastValues[i] ?? [];

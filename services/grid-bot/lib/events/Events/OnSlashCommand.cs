@@ -127,7 +127,7 @@ public class OnInteraction(
 
         await interaction.DeferAsync();
 
-        using var logger = _loggerFactory.CreateLogger(interaction);
+        using var loggerScope = _logger.BeginScope(_loggerFactory.CreateContext(interaction));
         var interactionType = interaction.Type.ToString();
 
         var userIsAdmin = _adminUtility.UserIsAdmin(interaction.User);
@@ -141,7 +141,7 @@ public class OnInteraction(
                 GridBotMetrics.Requests.Rejected.WithLabels(MetricLabelValues.Source.Interaction, MetricLabelValues.RejectionReason.Maintenance).Inc();
                 GridBotMetrics.Interactions.Executions.WithLabels(interaction.Type.ToString(), metricCommandName, MetricOutcomes.Rejected).Inc();
 
-                logger.Warning("Maintenance enabled user tried to use the bot.");
+                _logger.LogWarning("Maintenance enabled user tried to use the bot");
                 LogRejected(_logger, commandName, interactionType, MetricLabelValues.RejectionReason.Maintenance, interaction.User.Id, interaction.Channel.Id, interaction.GuildId, stopwatch.ElapsedMilliseconds);
 
                 var failureMessage = _maintenanceSettings.MaintenanceStatus;
@@ -173,7 +173,7 @@ public class OnInteraction(
             GridBotMetrics.Requests.Rejected.WithLabels(MetricLabelValues.Source.Interaction, MetricLabelValues.RejectionReason.Blacklisted).Inc();
             GridBotMetrics.Interactions.Executions.WithLabels(interaction.Type.ToString(), metricCommandName, MetricOutcomes.Rejected).Inc();
 
-            logger.Warning("Blacklisted user tried to use the bot.");
+            _logger.LogWarning("Blacklisted user tried to use the bot");
             LogRejected(_logger, commandName, interactionType, MetricLabelValues.RejectionReason.Blacklisted, interaction.User.Id, interaction.Channel.Id, interaction.GuildId, stopwatch.ElapsedMilliseconds);
 
             await interaction.FollowupAsync(
@@ -183,7 +183,7 @@ public class OnInteraction(
             return;
         }
 
-        logger.Debug("Executing command '{0}'.", commandName);
+        _logger.LogDebug("Executing command {command_name}", commandName);
         LogStarted(_logger, commandName, interactionType, interaction.User.Id, interaction.Channel.Id, interaction.GuildId, stopwatch.ElapsedMilliseconds);
 
         Task.Run(async () =>
@@ -216,9 +216,10 @@ public class OnInteraction(
                 InteractionExecutionTracker.Complete(interaction, MetricOutcomes.Timeout);
                 LogTimeout(_logger, commandName, interactionType, interaction.User.Id, interaction.Channel.Id, interaction.GuildId, stopwatch.ElapsedMilliseconds, timeoutException);
 
-                using var timeoutLogger = _loggerFactory.CreateLogger(interaction);
-
-                timeoutLogger.Warning("Command '{0}' exceeded the execution timeout of {1} and was abandoned.", commandName, _commandsOptions.CurrentValue.CommandExecutionTimeout);
+                _logger.LogWarning(
+                    "Command {command_name} exceeded the execution timeout of {timeout} and was abandoned",
+                    commandName,
+                    _commandsOptions.CurrentValue.CommandExecutionTimeout);
 
                 try
                 {
@@ -226,7 +227,7 @@ public class OnInteraction(
                 }
                 catch (Exception ex)
                 {
-                    timeoutLogger.Error("Failed to notify the user of the command timeout because: {0}", ex);
+                    _logger.LogError(ex, "Failed to notify the user of the command timeout");
                 }
             }
             catch (Exception exception)

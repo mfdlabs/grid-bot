@@ -16,7 +16,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Prometheus;
 
-using Logging;
 using Utility;
 using ClientSettings;
 
@@ -38,33 +37,31 @@ public static class IServiceProviderExtensions
     {
         var webOptions = services.GetRequiredService<IOptionsMonitor<WebOptions>>();
         var webSettings = webOptions.CurrentValue;
-        var logger = new Logger(
-            name: webSettings.WebServerLoggerName,
-            logLevelGetter: () => webOptions.CurrentValue.WebServerLoggerLevel,
-            logToConsole: true,
-            logToFileSystem: true
-        );
+        var logger = services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Grid.Bot.Web");
 
         if (!webSettings.IsWebServerEnabled)
         {
-            logger.Warning("The grid-bot web server is disabled in settings, not starting web server!");
+            logger.LogWarning("The grid-bot web server is disabled in settings, not starting web server");
 
             return;
         }
 
         var clientSettingsFactory = services.GetRequiredService<IClientSettingsFactory>();
 
-        logger.Information("Starting web server on {0}", webSettings.WebServerBindAddress);
+        logger.LogInformation(
+            "Starting web server; endpoint={endpoint}",
+            webSettings.WebServerBindAddress);
 
         var builder = WebApplication.CreateBuilder([.. args]);
 
         builder.Logging.ClearProviders();
-        builder.Logging.AddProvider(new MicrosoftLoggerProvider(logger));
+        builder.Logging.AddConsole();
 
         var avatarOptions = services.GetRequiredService<IOptionsMonitor<AvatarOptions>>();
         var clientSettingsOptions = services.GetRequiredService<IOptionsMonitor<ClientSettingsOptions>>();
 
-        builder.Services.AddSingleton<Logging.ILogger>(logger);
         builder.Services.AddSingleton(clientSettingsFactory);
         builder.Services.AddSingleton(clientSettingsOptions);
         builder.Services.AddSingleton(avatarOptions);
@@ -101,7 +98,9 @@ public static class IServiceProviderExtensions
                     }
                     catch (Exception ex)
                     {
-                        logger.Warning("Failed to load TLS certificate: {0}. Will fall back to HTTP.", ex.Message);
+                        logger.LogWarning(
+                            ex,
+                            "Failed to load TLS certificate; outcome=fallback");
                     }
                 });
             });

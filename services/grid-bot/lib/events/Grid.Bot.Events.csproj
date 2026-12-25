@@ -15,10 +15,6 @@
     <ProjectReference Include="../utility/Grid.Bot.Utility.csproj" />
   </ItemGroup>
 
-  <ItemGroup Label="CustomPackages">
-    <ProjectReference Include="$(RootDirectory)lib/logging/logging/Logging.csproj" />
-  </ItemGroup>
-
   <ItemGroup Label="NuGetPackages">
     <PackageReference Include="Discord.Net.WebSocket" Version="3.17.4" />
     <PackageReference Include="Discord.Net.Commands" Version="3.17.4" />

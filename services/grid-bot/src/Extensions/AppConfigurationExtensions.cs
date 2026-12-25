@@ -7,13 +7,13 @@ using System.Collections.Generic;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using VaultSharp;
 
-using Logging;
-
 using Grid.ProcessManagement;
 using Grid.ProcessManagement.Docker;
+using Grid.Bot.Utility;
 
 /// <summary>
 /// Extension methods for registering the application configuration.
@@ -54,10 +54,13 @@ public static class AppConfigurationExtensions
 
         if (!localOnly && !string.IsNullOrWhiteSpace(bootstrapOptions.VaultAddress))
         {
-            vaultClient = new VaultFactory(Logger.Singleton)
+            using var bootstrapLoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
+            var bootstrapLogger = bootstrapLoggerFactory.CreateLogger<VaultFactory>();
+
+            vaultClient = new VaultFactory(bootstrapLogger)
                 .CreateClient(bootstrapOptions.VaultAddress, bootstrapOptions.VaultCredential);
 
-            builder.AddGridBotVault(vaultClient, Logger.Singleton);
+            builder.AddGridBotVault(vaultClient, bootstrapLoggerFactory.CreateLogger("Grid.Bot.VaultConfiguration"));
         }
 
         if (!localOnly) builder.Add(runtime);

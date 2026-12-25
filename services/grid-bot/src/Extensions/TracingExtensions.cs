@@ -5,13 +5,12 @@ using System.Reflection;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Exporter;
-
-using Logging;
 
 using Telemetry;
 
@@ -33,11 +32,13 @@ public static class TracingExtensions
     public static void UseTracing(this IServiceProvider services)
     {
         var options = services.GetRequiredService<IOptionsMonitor<TelemetryOptions>>().CurrentValue;
-        var logger = services.GetRequiredService<ILogger>();
+        var logger = services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Grid.Bot.Tracing");
 
         if (!options.TracingEnabled)
         {
-            logger.Information("Tracing is disabled.");
+            logger.LogInformation("Tracing is disabled");
 
             return;
         }
@@ -81,14 +82,11 @@ public static class TracingExtensions
             })
             .Build();
 
-        // Lets log lines be matched to their trace.
-        Logger.GlobalLogPrefixes.Add(GridBotTelemetry.GetTraceLogPrefix);
-
         // The process exits without unwinding, so flush any pending spans on the way out.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => _tracerProvider?.Dispose();
 
-        logger.Information(
-            "Tracing is enabled, exporting to {0} over {1} with a sample ratio of {2}.",
+        logger.LogInformation(
+            "Tracing is enabled; endpoint={endpoint}, protocol={protocol}, sample_ratio={sample_ratio}",
             options.TracingOtlpEndpoint,
             options.TracingOtlpProtocol,
             options.TracingSampleRatio

@@ -31,10 +31,10 @@ using Grid.Bot.Metrics;
 using Grid.Bot.Telemetry;
 
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using StructuredEventId = Microsoft.Extensions.Logging.EventId;
 using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
-using Logging;
 
 using Utility;
 using Commands;
@@ -105,7 +105,6 @@ public partial class ExecuteScript
     private const int _maxResultLength = EmbedFieldBuilder.MaxFieldValueLength - 8;
 
 
-    private readonly ILogger _logger;
     private readonly Microsoft.Extensions.Logging.ILogger<ExecuteScript> _structuredLogger;
 
     private readonly IOptionsMonitor<GridOptions> _gridOptions;
@@ -163,7 +162,6 @@ public partial class ExecuteScript
     /// <summary>
     /// Construct a new instance of <see cref="ExecuteScript"/>.
     /// </summary>
-    /// <param name="logger">The <see cref="Logging.ILogger"/>.</param>
     /// <param name="structuredLogger">The structured lifecycle logger.</param>
     /// <param name="gridOptions">The <see cref="GridOptions"/>.</param>
     /// <param name="scriptsOptions">The <see cref="ScriptsOptions"/>.</param>
@@ -176,7 +174,6 @@ public partial class ExecuteScript
     /// <param name="gridServerFileHelper">The <see cref="IGridServerFileHelper"/>.</param>
     /// <param name="settingsWriter">The <see cref="ISettingsWriter"/>.</param>
     /// <exception cref="ArgumentNullException">
-    /// - <paramref name="logger"/> cannot be null.
     /// - <paramref name="structuredLogger"/> cannot be null.
     /// - <paramref name="gridOptions"/> cannot be null.
     /// - <paramref name="scriptsOptions"/> cannot be null.
@@ -190,7 +187,6 @@ public partial class ExecuteScript
     /// - <paramref name="settingsWriter"/> cannot be null.
     /// </exception>
     public ExecuteScript(
-        ILogger logger,
         Microsoft.Extensions.Logging.ILogger<ExecuteScript> structuredLogger,
         IOptionsMonitor<GridOptions> gridOptions,
         IOptionsMonitor<ScriptsOptions> scriptsOptions,
@@ -204,7 +200,6 @@ public partial class ExecuteScript
         ISettingsWriter settingsWriter
     )
     {
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _structuredLogger = structuredLogger ?? throw new ArgumentNullException(nameof(structuredLogger));
         _gridOptions = gridOptions ?? throw new ArgumentNullException(nameof(gridOptions));
         _scriptsOptions = scriptsOptions ?? throw new ArgumentNullException(nameof(scriptsOptions));
@@ -243,7 +238,7 @@ public partial class ExecuteScript
             }
             catch (Exception ex)
             {
-                _logger.Warning("Failed to persist logged script hashes: {0}", ex.Message);
+                _structuredLogger.LogWarning("Failed to persist logged script hashes: {error_message}", ex.Message);
             }
         }
     }
@@ -829,7 +824,7 @@ public partial class ExecuteScript
                 record.Outcome = MetricOutcomes.Rejected;
                 record.RejectionReason = rejectionReason.ToString();
 
-                _logger.Error("The job was rejected: {0}", rejectionReason);
+                _structuredLogger.LogError("The job was rejected: {rejection_reason}", rejectionReason);
 
                 await context.RespondAsync("Internal error, please try again later.").ConfigureAwait(false);
 
@@ -940,7 +935,7 @@ public partial class ExecuteScript
 #if !PRE_JSON_EXECUTION
             try
             {
-                _logger.Debug(
+                _structuredLogger.LogDebug(
                     "Trying delete the script '{0}' at path '{1}'",
                     scriptId,
                     scriptName
@@ -951,7 +946,7 @@ public partial class ExecuteScript
             {
                 _backtraceUtility.UploadException(ex);
 
-                _logger.Warning(
+                _structuredLogger.LogWarning(
                     "Failed to delete the user script '{0}' because '{1}'",
                     scriptName,
                     ex.Message

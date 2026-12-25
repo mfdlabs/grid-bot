@@ -1,5 +1,7 @@
 namespace Grid.Bot.Tests.Unit.Extensions;
 
+using System;
+
 using Microsoft.Extensions.DependencyInjection;
 
 using Xunit;
@@ -40,11 +42,27 @@ public sealed class IServiceCollectionExtensionsTests
         Assert.NotNull(provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<IServiceCollectionExtensionsTests>>());
     }
 
-    private static ServiceProvider CreateProvider()
+    /// <summary>
+    /// Verifies that the compatibility bridge maps M.E.L. trace to the legacy verbose level.
+    /// </summary>
+    [Fact]
+    public void AddGlobalLogger_MapsTraceToLegacyVerbose()
+    {
+        using var provider = CreateProvider(
+            options => options.DefaultLoggerLevel = Microsoft.Extensions.Logging.LogLevel.Trace);
+
+        var logger = Assert.IsType<Logger>(provider.GetRequiredService<CustomLogger>());
+
+        Assert.Equal(LogLevel.Verbose, logger.LogLevel);
+    }
+
+    private static ServiceProvider CreateProvider(Action<GlobalOptions> configure = null)
     {
         var services = new ServiceCollection();
 
-        services.AddOptions<GlobalOptions>();
+        services
+            .AddOptions<GlobalOptions>()
+            .Configure(options => configure?.Invoke(options));
         services.AddGlobalLogger();
 
         return services.BuildServiceProvider();

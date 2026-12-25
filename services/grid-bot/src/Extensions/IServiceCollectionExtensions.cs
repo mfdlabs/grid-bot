@@ -17,6 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MILogger = Microsoft.Extensions.Logging.ILogger;
 using MILoggerFactory = Microsoft.Extensions.Logging.ILoggerFactory;
 using MILoggerProvider = Microsoft.Extensions.Logging.ILoggerProvider;
+using MsLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 using Logging;
 
@@ -37,6 +38,17 @@ using EnvironmentProvider = Grid.Bot.EnvironmentDataProvider;
 /// </summary>
 public static class IServiceCollectionExtensions
 {
+    private static LogLevel ToLegacyLogLevel(MsLogLevel level)
+        => level switch
+        {
+            MsLogLevel.Critical or MsLogLevel.Error => LogLevel.Error,
+            MsLogLevel.Warning => LogLevel.Warning,
+            MsLogLevel.Information => LogLevel.Information,
+            MsLogLevel.Debug => LogLevel.Debug,
+            MsLogLevel.Trace => LogLevel.Verbose,
+            _ => LogLevel.None
+        };
+
     /// <summary>
     /// Add the unified command service to the service collection.
     /// </summary>
@@ -79,7 +91,7 @@ public static class IServiceCollectionExtensions
 
             return new Logger(
                 name: globalOptions.CurrentValue.DefaultLoggerName,
-                logLevelGetter: () => globalOptions.CurrentValue.DefaultLoggerLevel,
+                logLevelGetter: () => ToLegacyLogLevel(globalOptions.CurrentValue.DefaultLoggerLevel),
                 logToConsole: globalOptions.CurrentValue.DefaultLoggerLogToConsole
             );
         })
@@ -160,7 +172,6 @@ public static class IServiceCollectionExtensions
 
             return new ClientSettingsFactory(
                 vaultClient,
-                provider.GetRequiredService<ILogger>(),
                 clientSettingsOptions,
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory>>()
             );

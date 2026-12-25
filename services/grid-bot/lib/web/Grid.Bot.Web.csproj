@@ -11,10 +11,6 @@
     <ProjectReference Include="../client-settings/Grid.Bot.ClientSettings.csproj" />
   </ItemGroup>
 
-  <ItemGroup Label="CustomPackages">
-    <ProjectReference Include="$(RootDirectory)lib/logging/logging/Logging.csproj" />
-  </ItemGroup>
-
   <ItemGroup Label="NuGetPackages">
     <PackageReference Include="prometheus-net.AspNetCore" Version="8.2.1" />
     <PackageReference Include="VaultSharp" Version="1.13.0.1" />

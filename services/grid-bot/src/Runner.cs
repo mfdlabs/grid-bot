@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using Grid.Bot.Metrics;
 
@@ -15,8 +16,6 @@ using Web;
 using Grpc;
 using Utility;
 using Extensions;
-
-using ILogger = Logging.ILogger;
 
 internal static class Runner
 {
@@ -77,7 +76,12 @@ internal static class Runner
         var gitHash = metadataAttributes.FirstOrDefault(a => a.Key == "GitHash")?.Value ?? "Unknown";
         var gitBranch = metadataAttributes.FirstOrDefault(a => a.Key == "GitBranch")?.Value ?? "Unknown";
 
-        logger.Information($"Starting Grid.Bot, Version = {informationalVersion}, BuildTimeStamp = {buildTimeStamp}, GitHash = {gitHash}, GitBranch = {gitBranch}");
+        logger.LogInformation(
+            "Starting Grid.Bot; version={version}, build_timestamp={build_timestamp}, git_hash={git_hash}, git_branch={git_branch}",
+            informationalVersion,
+            buildTimeStamp,
+            gitHash,
+            gitBranch);
     
         GridBotMetrics.Build.Info
             .WithLabels(informationalVersion, gitHash, gitBranch, buildTimeStamp.ToString("o"), LogExportExtensions.SessionId)
@@ -98,7 +102,7 @@ internal static class Runner
 
         _services = services;
 
-        var logger = services.GetRequiredService<ILogger>();
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Grid.Bot.Runner");
 
         services.UseLogExport();
         LogStartupInfo(logger);
@@ -107,7 +111,7 @@ internal static class Runner
 
         UnifiedCommands.Public.Render.InitializeSeries();
 #if DEBUG
-        logger.Warning(_debugMode);
+        logger.LogWarning(_debugMode);
 #endif
 
         services.UploadAllLogFilesToBacktrace();

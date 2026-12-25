@@ -2,7 +2,7 @@ namespace Grid.Bot;
 
 using Discord;
 
-using Logging;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 /// <summary>
 /// Options for all Discord related settings.
@@ -86,7 +86,7 @@ public class DiscordOptions
     public string DiscordLoggerName { get; set; } = "discord";
 
     /// <summary>
-    /// Gets or sets the <see cref="Logging.LogLevel"/> of the Discord logger.
+    /// Gets or sets the <see cref="Microsoft.Extensions.Logging.LogLevel"/> of the Discord logger.
     /// </summary>
     public LogLevel DiscordLoggerLogLevel { get; set; } = LogLevel.Information;
 

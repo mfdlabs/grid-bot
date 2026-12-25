@@ -13,9 +13,8 @@ using Discord.WebSocket;
 using Discord.Commands;
 using Discord.Interactions;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-
-using Logging;
 
 using Utility;
 
@@ -28,7 +27,7 @@ using Utility;
 /// <param name="discordOptions">The <see cref="DiscordOptions"/>.</param>
 /// <param name="maintenanceOptions">The <see cref="MaintenanceOptions"/>.</param>
 /// <param name="discordWebhookAlertManager">The <see cref="IDiscordWebhookAlertManager"/>.</param>
-/// <param name="logger">The <see cref="ILogger"/>.</param>
+/// <param name="logger">The <see cref="ILogger{TCategoryName}"/>.</param>
 /// <param name="client">The <see cref="DiscordShardedClient"/>.</param>
 /// <param name="interactionService">The <see cref="InteractionService"/>.</param>
 /// <param name="commandService">The <see cref="CommandService"/>.</param>
@@ -55,7 +54,7 @@ public class OnShardReady(
     IOptionsMonitor<DiscordOptions> discordOptions,
     IOptionsMonitor<MaintenanceOptions> maintenanceOptions,
     IDiscordWebhookAlertManager discordWebhookAlertManager,
-    ILogger logger,
+    ILogger<OnShardReady> logger,
     DiscordShardedClient client,
     InteractionService interactionService,
     CommandService commandService,
@@ -79,7 +78,7 @@ public class OnShardReady(
     private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
 
     private readonly IDiscordWebhookAlertManager _discordWebhookAlertManager = discordWebhookAlertManager ?? throw new ArgumentNullException(nameof(discordWebhookAlertManager));
-    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<OnShardReady> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly DiscordShardedClient _client = client ?? throw new ArgumentNullException(nameof(client));
     private readonly InteractionService _interactionService = interactionService ?? throw new ArgumentNullException(nameof(interactionService));
     private readonly CommandService _commandService = commandService ?? throw new ArgumentNullException(nameof(commandService));
@@ -122,8 +121,8 @@ public class OnShardReady(
                 ).ConfigureAwait(false);
         }
 
-        _logger.Debug(
-            "Shard '{0}' ready as '{0}'",
+        _logger.LogInformation(
+            "Shard ready; shard_id={shard_id}, user={user}",
             shard.ShardId,
             _client.CurrentUser.ToString()
         );

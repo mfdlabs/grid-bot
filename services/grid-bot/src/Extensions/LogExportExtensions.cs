@@ -1,6 +1,7 @@
 namespace Grid.Bot.Extensions;
 
 using System;
+using System.Diagnostics;
 using System.Reflection;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
@@ -15,7 +16,6 @@ using OpenTelemetry.Exporter;
 
 using Logging;
 
-using ILogger = Logging.ILogger;
 using LogLevel = Logging.LogLevel;
 using MsLogLevel = Microsoft.Extensions.Logging.LogLevel;
 using MsLoggerFactory = Microsoft.Extensions.Logging.ILoggerFactory;
@@ -37,7 +37,7 @@ public static class LogExportExtensions
     private static readonly ConcurrentDictionary<string, MsLogger> _loggers = new();
 
     private static MsLoggerFactory _loggerFactory;
-    private static LogLevel _minimumLevel;
+    private static MsLogLevel _minimumLevel;
 
     /// <summary>
     /// Starts exporting logs when <see cref="TelemetryOptions.LoggingEnabled"/> is set.
@@ -50,11 +50,13 @@ public static class LogExportExtensions
     public static void UseLogExport(this IServiceProvider services)
     {
         var options = services.GetRequiredService<IOptionsMonitor<TelemetryOptions>>().CurrentValue;
-        var logger = services.GetRequiredService<ILogger>();
+        var logger = services
+            .GetRequiredService<MsLoggerFactory>()
+            .CreateLogger("Grid.Bot.LogExport");
 
         if (!options.LoggingEnabled)
         {
-            logger.Information("Log export is disabled.");
+            logger.LogInformation("Log export is disabled");
 
             return;
         }
@@ -103,8 +105,8 @@ public static class LogExportExtensions
             _loggerFactory?.Dispose();
         };
 
-        logger.Information(
-            "Log export is enabled, exporting to {0} over {1} at level {2} and above, with session ID {3}.",
+        logger.LogInformation(
+            "Log export is enabled; endpoint={endpoint}, protocol={protocol}, minimum_level={minimum_level}, session_id={session_id}",
             options.LoggingOtlpEndpoint,
             options.LoggingOtlpProtocol,
             options.LoggingMinimumLevel,
@@ -114,14 +116,23 @@ public static class LogExportExtensions
 
     private static void Export(LogLevel level, string loggerName, string message)
     {
-        if (level == LogLevel.None || level > _minimumLevel) return;
+        if (level == LogLevel.None) return;
+
+        var mappedLevel = ToMsLogLevel(level);
+        if (mappedLevel > _minimumLevel) return;
 
         var logger = _loggers.GetOrAdd(loggerName, name => _loggerFactory.CreateLogger(name));
 
-        var state = new List<KeyValuePair<string, object>> { new(LoggerNameAttribute, loggerName) };
+        var activity = Activity.Current;
+        var state = new List<KeyValuePair<string, object>>
+        {
+            new(LoggerNameAttribute, loggerName),
+            new("trace_id", activity?.TraceId.ToHexString()),
+            new("span_id", activity?.SpanId.ToHexString())
+        };
 
         logger.Log(
-            ToMsLogLevel(level),
+            mappedLevel,
             default,
             state,
             null,

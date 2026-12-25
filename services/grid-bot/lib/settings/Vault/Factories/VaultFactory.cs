@@ -5,24 +5,24 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Microsoft.Extensions.Logging;
+
 using VaultSharp;
 using VaultSharp.V1.AuthMethods;
 using VaultSharp.V1.AuthMethods.Token;
 using VaultSharp.V1.AuthMethods.AppRole;
 
-using Logging;
-
 /// <summary>
 /// Default <see cref="IVaultFactory"/>.
 /// </summary>
-/// <param name="logger">The <see cref="ILogger"/>.</param>
+/// <param name="logger">The <see cref="ILogger{TCategoryName}"/>.</param>
 /// <exception cref="ArgumentNullException"><paramref name="logger"/> cannot be null.</exception>
-public class VaultFactory(ILogger logger) : IVaultFactory
+public class VaultFactory(ILogger<VaultFactory> logger) : IVaultFactory
 {
     private const char _appRoleSplit = ':';
     private const string _defaultAppRoleMountPath = "approle";
 
-    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<VaultFactory> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     private static IAuthMethodInfo GetAuthMethodInfo(string credential)
     {
@@ -63,7 +63,7 @@ public class VaultFactory(ILogger logger) : IVaultFactory
         var lease = token.TimeToLive;
         if (lease == 0) return;
 
-        _logger.Debug("Setting up token refresh thread for vault client!");
+        _logger.LogDebug("Setting up token refresh thread for Vault client");
 
         while (true)
         {

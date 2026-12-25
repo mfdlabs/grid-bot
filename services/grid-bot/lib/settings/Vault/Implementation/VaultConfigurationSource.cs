@@ -4,10 +4,9 @@ using System;
 using System.Collections.Generic;
 
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 using VaultSharp;
-
-using Logging;
 
 /// <summary>
 /// Maps a Vault secret path to a configuration section.
