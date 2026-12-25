@@ -8,16 +8,17 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 
 using Prometheus;
-using Grid.Bot.Metrics;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
-using Grid.Bot.Observability;
 
 using Discord;
 using Discord.WebSocket;
 
 using Google.Protobuf.WellKnownTypes;
+
+using Grid.Bot.Metrics;
+using Grid.Bot.Observability;
 
 using V1;
 
@@ -47,21 +48,17 @@ public class GridBotGrpcServer(
     ILogger<GridBotGrpcServer> logger
 ) : GridBotAPI.GridBotAPIBase
 {
-
-
     private readonly DiscordShardedClient _client = client ?? throw new ArgumentNullException(nameof(client));
     private readonly IOptionsMonitor<MaintenanceOptions> _maintenanceOptions = maintenanceOptions ?? throw new ArgumentNullException(nameof(maintenanceOptions));
     private readonly ISettingsWriter _settingsWriter = settingsWriter ?? throw new ArgumentNullException(nameof(settingsWriter));
     private readonly IOptionsMonitor<DiscordOptions> _discordOptions = discordOptions ?? throw new ArgumentNullException(nameof(discordOptions));
     private readonly ILogger<GridBotGrpcServer> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-    private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
-
-    private DiscordOptions _discordSettings => _discordOptions.CurrentValue;
-
     private static readonly Counter.Child _grpcServerRequestCounter = GridBotMetrics.Grpc.Requests.WithLabels(MetricLabelValues.GrpcMethod.CheckHealth);
     private static readonly Counter.Child _grpcServerSetStatusRequestCounter = GridBotMetrics.Grpc.Requests.WithLabels(MetricLabelValues.GrpcMethod.SetStatus);
 
+    private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
+    private DiscordOptions _discordSettings => _discordOptions.CurrentValue;
 
     private static string GetStatusText(string updateText)
         => string.IsNullOrEmpty(updateText) ? "Maintenance is enabled" : $"Maintenance is enabled: {updateText}";
