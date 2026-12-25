@@ -254,7 +254,7 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
                 ["category"] = categoryName,
                 ["event_id"] = eventId.Id,
                 ["event_name"] = eventId.Name,
-                ["message"] = formatter(state, exception),
+                ["message"] = LogRedaction.RedactText(formatter(state, exception)),
             };
 
             AddState(record, state);
@@ -274,7 +274,7 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
             if (exception is not null)
             {
                 record["exception_type"] = exception.GetType().FullName;
-                record["exception_message"] = exception.Message;
+                record["exception_message"] = LogRedaction.RedactText(exception.Message);
             }
 
             var line = JsonSerializer.Serialize(record);
@@ -288,7 +288,7 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
                 return;
 
             foreach (var pair in values.Where(pair => pair.Key != "{OriginalFormat}"))
-                record[pair.Key] = Normalize(pair.Value);
+                record[pair.Key] = LogRedaction.RedactValue(pair.Key, Normalize(pair.Value));
         }
 
         private static object Normalize(object value)

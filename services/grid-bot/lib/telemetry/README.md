@@ -79,6 +79,10 @@ Microsoft.Extensions.Logging console provider. When a trace is active, the
 JSON record includes its `TraceId` and `SpanId`; outside a trace those fields
 are empty. Message-template values and active scopes remain structured JSON
 properties.
+Sensitive structured properties such as tokens, passwords, credentials,
+authorization values, webhook URLs, and private keys are emitted as
+`[REDACTED]`. Bearer tokens, URL credentials, and secret query parameters are
+also redacted from message text before file and OTLP export.
 
 Local sinks are independently configurable through the `Global` settings
 section:

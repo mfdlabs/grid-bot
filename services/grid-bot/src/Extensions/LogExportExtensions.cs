@@ -1,15 +1,19 @@
 namespace Grid.Bot.Extensions;
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
 
+using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Exporter;
+using Grid.Logging;
 
 using MsLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
@@ -108,6 +112,7 @@ public static class LogExportExtensions
 
         if (configureExporter)
         {
+            loggerOptions.AddProcessor(new RedactionProcessor());
             loggerOptions.AddOtlpExporter((exporter, processor) =>
             {
                 exporter.Endpoint = new Uri(options.LoggingOtlpEndpoint);
@@ -127,6 +132,37 @@ public static class LogExportExtensions
         }
 
         return loggerOptions;
+    }
+
+    private sealed class RedactionProcessor : BaseProcessor<LogRecord>
+    {
+        public override void OnEnd(LogRecord data)
+        {
+            if (data.FormattedMessage is not null)
+                data.FormattedMessage = LogRedaction.RedactText(data.FormattedMessage);
+
+            if (data.Body is string body)
+                data.Body = LogRedaction.RedactText(body);
+
+            if (data.Attributes is not null)
+            {
+                data.Attributes = data.Attributes
+                    .Select(attribute => new KeyValuePair<string, object>(
+                        attribute.Key,
+                        LogRedaction.RedactValue(attribute.Key, attribute.Value)))
+                    .ToArray();
+            }
+
+            if (data.Exception is not null)
+            {
+                var exceptionType = data.Exception.GetType().FullName;
+                data.Exception = null;
+                data.Attributes ??= [];
+                data.Attributes = data.Attributes
+                    .Append(new KeyValuePair<string, object>("exception.type", exceptionType))
+                    .ToArray();
+            }
+        }
     }
 
     private sealed class StaticOptionsMonitor<T>(T value) : IOptionsMonitor<T>

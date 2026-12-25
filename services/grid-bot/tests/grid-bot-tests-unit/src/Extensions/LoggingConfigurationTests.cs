@@ -190,6 +190,19 @@ public sealed class LoggingConfigurationTests
         }
     }
 
+    /// <summary>
+    /// Verifies common credentials are removed from exported diagnostic values.
+    /// </summary>
+    [Fact]
+    public void LogRedaction_RemovesCredentialsAndPreservesStructuredValues()
+    {
+        Assert.Equal("[REDACTED]", LogRedaction.RedactValue("access_token", "secret"));
+        Assert.Equal(
+            "request https://[REDACTED]@example.test/?token=[REDACTED]",
+            LogRedaction.RedactText("request https://user:password@example.test/?token=secret"));
+        Assert.Equal(3, LogRedaction.RedactValue("item_count", 3));
+    }
+
     private sealed class CapturingProcessor(List<LogRecord> records) : BaseProcessor<LogRecord>
     {
         public override void OnEnd(LogRecord data) => records.Add(data);
