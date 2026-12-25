@@ -12,11 +12,11 @@
     <ProjectReference Include="../metrics/Grid.Bot.Metrics.csproj" />
     <ProjectReference Include="../telemetry/Grid.Bot.Telemetry.csproj" />
     <ProjectReference Include="../settings/Grid.Bot.Settings.csproj" />
+    <ProjectReference Include="$(RootDirectory)services/grid-bot/lib/observability/Grid.Bot.Observability.csproj" />
   </ItemGroup>
 
   <ItemGroup Label="CustomPackages">
     <ProjectReference Include="$(RootDirectory)lib/grid/job-management/Grid.JobManagement.csproj" />
-    <ProjectReference Include="$(RootDirectory)lib/logging/logging/Logging.csproj" />
   </ItemGroup>
   
   <ItemGroup Label="NuGetPackages">

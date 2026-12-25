@@ -1,7 +1,9 @@
 ﻿namespace Grid.Bot;
 
 using System;
+using System.Diagnostics;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -10,20 +12,23 @@ using System.Collections.Generic;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 using Discord;
 using Discord.WebSocket;
 
 using Grpc.Net.Client;
 
-using Logging;
-
 using V1;
+using Grid.Bot.Observability;
 using Events;
 using Prometheus;
 
 internal static class Runner
 {
+    private sealed class RunnerLoggingCategory { }
+
 #if DEBUG
     private const string _debugMode = "WARNING: RUNNING IN DEBUG MODE, THIS CAN POTENTIALLY LEAK MORE INFORMATION " +
                                      "THAN NEEDED, PLEASE RUN THIS ON RELEASE FOR PRODUCTION SCENARIOS.";
@@ -60,22 +65,46 @@ internal static class Runner
                     o.PreviousPhaseCommands = csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             });
 
-        var logger = new Logger(
-            name: settings.DefaultLoggerName,
-            logLevelGetter: () => settings.DefaultLoggerLevel,
-            logToConsole: true,
-            logWithColor: true
-        );
+        services.AddLogging(builder =>
+        {
+            builder
+                .SetMinimumLevel(LogLevel.Trace)
+                .Configure(options => options.ActivityTrackingOptions =
+                    ActivityTrackingOptions.TraceId
+                    | ActivityTrackingOptions.SpanId
+                    | ActivityTrackingOptions.ParentId
+                    | ActivityTrackingOptions.TraceState);
 
-        services.AddSingleton<ILogger>(logger);
+            if (settings.DefaultLoggerLogToConsole)
+            {
+                builder.AddJsonConsole(options =>
+                {
+                    options.IncludeScopes = true;
+                    options.TimestampFormat = "O";
+                    options.UseUtcTimestamp = true;
+                    options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
+                });
+                var consoleLevel = settings.DefaultLoggerConsoleLevel ?? settings.DefaultLoggerLevel;
+                builder.AddFilter<ConsoleLoggerProvider>(
+                    (_, level) => level >= consoleLevel);
+            }
+
+            if (settings.DefaultLoggerLogToFile)
+            {
+                builder.AddProvider(new JsonFileLoggerProvider(
+                    settings.DefaultLoggerFileDirectory,
+                    settings.DefaultLoggerFileName,
+                    settings.DefaultLoggerFileMaxBytes,
+                    settings.DefaultLoggerFileRetainedCount,
+                    settings.DefaultLoggerFileCompressRotated,
+                    settings.DefaultLoggerFileMaxDirectoryBytes));
+                var fileLevel = settings.DefaultLoggerFileLevel ?? settings.DefaultLoggerLevel;
+                builder.AddFilter<JsonFileLoggerProvider>(
+                    (_, level) => level >= fileLevel);
+            }
+        });
 
         var informationalVersion = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
-
-        logger.Information($"Starting Grid.Bot.Recovery, Version = {informationalVersion}");
-
-#if DEBUG
-        Logger.GlobalLogPrefixes.Add(() => informationalVersion);
-#endif
 
         var config = new DiscordSocketConfig()
         {
@@ -100,16 +129,21 @@ internal static class Runner
         // Http Client Factory
         services.AddHttpClient();
 
-        services.AddSingleton(_ => GetGridBotClient(settings));
+        services.AddSingleton(serviceProvider => GetGridBotClient(
+            settings,
+            serviceProvider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RunnerLoggingCategory>>()));
         services.AddSingleton<BotCheckWorker>();
 
         return services.BuildServiceProvider();
     }
 
-    private static GridBotAPI.GridBotAPIClient GetGridBotClient(RecoveryOptions settings)
+    private static GridBotAPI.GridBotAPIClient GetGridBotClient(RecoveryOptions settings, Microsoft.Extensions.Logging.ILogger logger)
     {
         if (settings.StandaloneMode)
+        {
+            RecoveryLog.GrpcClientConfigured(logger, "standalone", false, "standalone");
             return null;
+        }
 
         GrpcChannel channel;
 
@@ -130,10 +164,17 @@ internal static class Runner
             System.AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
         }
 
+        RecoveryLog.GrpcClientConfigured(
+            logger,
+            settings.GridBotEndpoint,
+            settings.GridBotEndpoint.StartsWith("https"),
+            "configured");
         return new GridBotAPI.GridBotAPIClient(channel);
     }
 
-    private static RecoveryOptions GetValidatedOptions(IServiceProvider services, ILogger logger)
+    private static RecoveryOptions GetValidatedOptions(
+        IServiceProvider services,
+        Microsoft.Extensions.Logging.ILogger typedLogger)
     {
         try
         {
@@ -141,10 +182,10 @@ internal static class Runner
         }
         catch (OptionsValidationException e)
         {
-            Logger.ConcurrentLoggingEnabled = false; // To ensure all log points are flushed before exiting
-
             foreach (var failure in e.Failures)
-                logger.Error("Invalid configuration: {0}", failure);
+            {
+                RecoveryLog.ConfigurationInvalid(typedLogger, failure);
+            }
 
             Environment.Exit(1);
             throw;
@@ -154,11 +195,19 @@ internal static class Runner
     private static async Task InvokeAsync(IEnumerable<string> args)
     {
         var services = InitializeServices();
-        var logger = services.GetRequiredService<ILogger>();
-        var settings = GetValidatedOptions(services, logger);
+        var typedLogger = services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RunnerLoggingCategory>>();
+        var settings = GetValidatedOptions(services, typedLogger);
+        typedLogger.LogInformation(
+            "Recovery service starting; version={version}; logger={logger_name}",
+            Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown",
+            settings.DefaultLoggerName);
+        RecoveryLog.RunnerStartup(
+            typedLogger,
+            settings.StandaloneMode ? "standalone" : "monitored",
+            Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown");
 
 #if DEBUG
-        logger.Warning(_debugMode);
+        typedLogger.LogWarning(_debugMode);
 #endif
 
         try
@@ -169,7 +218,7 @@ internal static class Runner
         }
         catch (Exception e)
         {
-            logger.Warning("Failed to start metrics server: {0}", e.Message);
+            RecoveryLog.MetricsServerFailed(typedLogger, settings.MetricsServerPort, e);
         }
 
         if (settings.StandaloneMode)

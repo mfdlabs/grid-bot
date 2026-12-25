@@ -1,8 +1,9 @@
 namespace Grid.Bot;
 
 using System;
+using System.IO;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Options for the recovery service.
@@ -43,6 +44,58 @@ public class RecoveryOptions
     /// Gets or sets the default logger level.
     /// </summary>
     public LogLevel DefaultLoggerLevel { get; set; } = LogLevel.Information;
+
+    /// <summary>
+    /// Gets or sets the minimum level for console output. When unset, <see cref="DefaultLoggerLevel"/> is used.
+    /// </summary>
+    public LogLevel? DefaultLoggerConsoleLevel { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether recovery logs are written to the console.
+    /// </summary>
+    public bool DefaultLoggerLogToConsole { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether recovery logs are written to a JSON file.
+    /// </summary>
+    public bool DefaultLoggerLogToFile { get; set; }
+
+    /// <summary>
+    /// Gets or sets the minimum level for file output. When unset, <see cref="DefaultLoggerLevel"/> is used.
+    /// </summary>
+    public LogLevel? DefaultLoggerFileLevel { get; set; }
+
+    /// <summary>
+    /// Gets or sets the directory for the optional recovery log file.
+    /// </summary>
+    public string DefaultLoggerFileDirectory { get; set; } =
+        Environment.GetEnvironmentVariable("DEFAULT_LOG_FILE_DIRECTORY")
+        ?? Path.Combine(Path.GetTempPath(), "mfdlabs", "logs");
+
+    /// <summary>
+    /// Gets or sets the file name for the optional recovery log file.
+    /// </summary>
+    public string DefaultLoggerFileName { get; set; } = "grid-bot-recovery.log";
+
+    /// <summary>
+    /// Gets or sets the maximum size of the active log file in bytes.
+    /// </summary>
+    public long DefaultLoggerFileMaxBytes { get; set; } = 100 * 1024 * 1024;
+
+    /// <summary>
+    /// Gets or sets the number of rotated log files to retain.
+    /// </summary>
+    public int DefaultLoggerFileRetainedCount { get; set; } = 7;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether rotated log files are gzip compressed.
+    /// </summary>
+    public bool DefaultLoggerFileCompressRotated { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the maximum combined size of active and rotated log files in bytes.
+    /// </summary>
+    public long DefaultLoggerFileMaxDirectoryBytes { get; set; } = 1024 * 1024 * 1024;
 
     /// <summary>
     /// Gets or sets the metrics server port.

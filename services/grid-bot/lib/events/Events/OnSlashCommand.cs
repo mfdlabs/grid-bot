@@ -1,6 +1,7 @@
 ﻿namespace Grid.Bot.Events;
 
 using System;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -9,6 +10,7 @@ using Discord;
 using Discord.WebSocket;
 using Discord.Interactions;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Prometheus;
@@ -30,6 +32,7 @@ using Extensions;
 /// <param name="adminUtility">The <see cref="IAdminUtility"/>.</param>
 /// <param name="loggerFactory">The <see cref="IPerUserContextLoggerFactory"/>.</param>
 /// <param name="commandsOptions">The <see cref="CommandsOptions"/>.</param>
+/// <param name="logger">The <see cref="ILogger{TCategoryName}"/>.</param>
 /// <exception cref="ArgumentNullException">
 /// - <paramref name="maintenanceOptions"/> cannot be null.
 /// - <paramref name="client"/> cannot be null.
@@ -38,6 +41,7 @@ using Extensions;
 /// - <paramref name="adminUtility"/> cannot be null.
 /// - <paramref name="loggerFactory"/> cannot be null.
 /// - <paramref name="commandsOptions"/> cannot be null.
+/// - <paramref name="logger"/> cannot be null.
 /// </exception>
 public class OnInteraction(
     IOptionsMonitor<MaintenanceOptions> maintenanceOptions,
@@ -46,7 +50,8 @@ public class OnInteraction(
     IServiceProvider services,
     IAdminUtility adminUtility,
     IPerUserContextLoggerFactory loggerFactory,
-    IOptionsMonitor<CommandsOptions> commandsOptions
+    IOptionsMonitor<CommandsOptions> commandsOptions,
+    ILogger<OnInteraction> logger
 )
 {
     private readonly IOptionsMonitor<MaintenanceOptions> _maintenanceOptions = maintenanceOptions ?? throw new ArgumentNullException(nameof(maintenanceOptions));
@@ -59,6 +64,7 @@ public class OnInteraction(
     private readonly IAdminUtility _adminUtility = adminUtility ?? throw new ArgumentNullException(nameof(adminUtility));
     private readonly IPerUserContextLoggerFactory _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
     private readonly IOptionsMonitor<CommandsOptions> _commandsOptions = commandsOptions ?? throw new ArgumentNullException(nameof(commandsOptions));
+    private readonly ILogger<OnInteraction> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <summary>
     /// Creates each registered command's metric series at zero, so the first execution of a command is counted by increase().
@@ -96,6 +102,7 @@ public class OnInteraction(
     {
         if (interaction.User.IsBot) return;
 
+        var stopwatch = Stopwatch.StartNew();
         var commandName = interaction.Id.ToString();
         var metricCommandName = "unknown"; // Only registered command names are safe to use as a label.
 
@@ -114,7 +121,8 @@ public class OnInteraction(
 
         await interaction.DeferAsync();
 
-        using var logger = _loggerFactory.CreateLogger(interaction);
+        using var loggerScope = _logger.BeginScope(_loggerFactory.CreateContext(interaction));
+        var interactionType = interaction.Type.ToString();
 
         var userIsAdmin = _adminUtility.UserIsAdmin(interaction.User);
         var userIsPrivilaged = _adminUtility.UserIsPrivilaged(interaction.User);
@@ -127,7 +135,8 @@ public class OnInteraction(
                 GridBotMetrics.Requests.Rejected.WithLabels(MetricLabelValues.Source.Interaction, MetricLabelValues.RejectionReason.Maintenance).Inc();
                 GridBotMetrics.Interactions.Executions.WithLabels(interaction.Type.ToString(), metricCommandName, MetricOutcomes.Rejected).Inc();
 
-                logger.Warning("Maintenance enabled user tried to use the bot.");
+                _logger.LogWarning("Maintenance enabled user tried to use the bot");
+                LogRejected(_logger, commandName, interactionType, MetricLabelValues.RejectionReason.Maintenance, interaction.User.Id, interaction.Channel.Id, interaction.GuildId, stopwatch.ElapsedMilliseconds);
 
                 var failureMessage = _maintenanceSettings.MaintenanceStatus;
 
@@ -158,7 +167,8 @@ public class OnInteraction(
             GridBotMetrics.Requests.Rejected.WithLabels(MetricLabelValues.Source.Interaction, MetricLabelValues.RejectionReason.Blacklisted).Inc();
             GridBotMetrics.Interactions.Executions.WithLabels(interaction.Type.ToString(), metricCommandName, MetricOutcomes.Rejected).Inc();
 
-            logger.Warning("Blacklisted user tried to use the bot.");
+            _logger.LogWarning("Blacklisted user tried to use the bot");
+            LogRejected(_logger, commandName, interactionType, MetricLabelValues.RejectionReason.Blacklisted, interaction.User.Id, interaction.Channel.Id, interaction.GuildId, stopwatch.ElapsedMilliseconds);
 
             await interaction.FollowupAsync(
                 "You are blacklisted from using the bot, please contact the bot owner for more information."
@@ -167,7 +177,8 @@ public class OnInteraction(
             return;
         }
 
-        logger.Debug("Executing command '{0}'.", commandName);
+        _logger.LogDebug("Executing command {command_name}", commandName);
+        LogStarted(_logger, commandName, interactionType, interaction.User.Id, interaction.Channel.Id, interaction.GuildId, stopwatch.ElapsedMilliseconds);
 
         Task.Run(async () =>
         {
@@ -194,13 +205,15 @@ public class OnInteraction(
                 if (!result.IsSuccess)
                     InteractionExecutionTracker.Complete(interaction, OutcomeClassifier.FromInteractionResult(result));
             }
-            catch (TimeoutException)
+            catch (TimeoutException timeoutException)
             {
                 InteractionExecutionTracker.Complete(interaction, MetricOutcomes.Timeout);
+                LogTimeout(_logger, commandName, interactionType, interaction.User.Id, interaction.Channel.Id, interaction.GuildId, stopwatch.ElapsedMilliseconds, timeoutException);
 
-                using var timeoutLogger = _loggerFactory.CreateLogger(interaction);
-
-                timeoutLogger.Warning("Command '{0}' exceeded the execution timeout of {1} and was abandoned.", commandName, _commandsOptions.CurrentValue.CommandExecutionTimeout);
+                _logger.LogWarning(
+                    "Command {command_name} exceeded the execution timeout of {timeout} and was abandoned",
+                    commandName,
+                    _commandsOptions.CurrentValue.CommandExecutionTimeout);
 
                 try
                 {
@@ -208,15 +221,50 @@ public class OnInteraction(
                 }
                 catch (Exception ex)
                 {
-                    timeoutLogger.Error("Failed to notify the user of the command timeout because: {0}", ex);
+                    _logger.LogError(ex, "Failed to notify the user of the command timeout");
                 }
             }
-            catch
+            catch (Exception exception)
             {
                 InteractionExecutionTracker.Complete(interaction, MetricOutcomes.Exception);
+                LogFailure(_logger, commandName, interactionType, MetricOutcomes.Exception, interaction.User.Id, interaction.Channel.Id, interaction.GuildId, stopwatch.ElapsedMilliseconds, exception);
 
                 throw;
             }
         });
     }
+
+    internal static void LogRejected(ILogger logger, string commandName, string interactionType, string rejectionReason, ulong userId, ulong channelId, ulong? guildId, long durationMs)
+        => logger.LogWarning(
+            Grid.Bot.Observability.LogEventCatalog.InteractionRejected,
+            "Interaction rejected {command_name} {interaction_type} {outcome} {rejection_reason} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
+            commandName, interactionType, MetricOutcomes.Rejected, rejectionReason, userId, channelId, guildId, durationMs);
+
+    internal static void LogStarted(ILogger logger, string commandName, string interactionType, ulong userId, ulong channelId, ulong? guildId, long durationMs)
+        => logger.LogInformation(
+            Grid.Bot.Observability.LogEventCatalog.InteractionStarted,
+            "Interaction started {command_name} {interaction_type} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
+            commandName, interactionType, "started", userId, channelId, guildId, durationMs);
+
+    internal static void LogTimeout(ILogger logger, string commandName, string interactionType, ulong userId, ulong channelId, ulong? guildId, long durationMs, Exception exception = null)
+        => logger.Log(
+            LogLevel.Warning,
+            Grid.Bot.Observability.LogEventCatalog.InteractionTimedOut,
+            exception,
+            "Interaction timed out {command_name} {interaction_type} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
+            commandName, interactionType, MetricOutcomes.Timeout, userId, channelId, guildId, durationMs);
+
+    internal static void LogFailure(ILogger logger, string commandName, string interactionType, string outcome, ulong userId, ulong channelId, ulong? guildId, long durationMs, Exception exception = null)
+        => logger.Log(
+            LogLevel.Error,
+            Grid.Bot.Observability.LogEventCatalog.InteractionFailed,
+            exception,
+            "Interaction failed {command_name} {interaction_type} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
+            commandName, interactionType, outcome, userId, channelId, guildId, durationMs);
+
+    internal static void LogCompletion(ILogger logger, string commandName, string interactionType, string outcome, ulong userId, ulong channelId, ulong? guildId, long durationMs)
+        => logger.LogInformation(
+            Grid.Bot.Observability.LogEventCatalog.InteractionCompleted,
+            "Interaction completed {command_name} {interaction_type} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
+            commandName, interactionType, outcome, userId, channelId, guildId, durationMs);
 }

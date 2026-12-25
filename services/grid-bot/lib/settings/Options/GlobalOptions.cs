@@ -1,8 +1,9 @@
 namespace Grid.Bot;
 
 using System;
+using System.IO;
 
-using Logging;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 /// <summary>
 /// Options for global entrypoint settings.
@@ -30,6 +31,11 @@ public class GlobalOptions
     public LogLevel DefaultLoggerLevel { get; set; } = LogLevel.Information;
 
     /// <summary>
+    /// Gets or sets the minimum level for console output. When unset, <see cref="DefaultLoggerLevel"/> is used.
+    /// </summary>
+    public LogLevel? DefaultLoggerConsoleLevel { get; set; }
+
+    /// <summary>
     /// Gets or sets the address for the metrics server.
     /// </summary>
     public string MetricsBindAddress { get; set; } = "http://+:8081/";
@@ -38,6 +44,48 @@ public class GlobalOptions
     /// Gets or sets a value indicating whether the default logger logs to console.
     /// </summary>
     public bool DefaultLoggerLogToConsole { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the default logger writes JSON lines to a file.
+    /// </summary>
+    public bool DefaultLoggerLogToFile { get; set; }
+
+    /// <summary>
+    /// Gets or sets the minimum level for file output. When unset, <see cref="DefaultLoggerLevel"/> is used.
+    /// </summary>
+    public LogLevel? DefaultLoggerFileLevel { get; set; }
+
+    /// <summary>
+    /// Gets or sets the directory for the optional default log file.
+    /// </summary>
+    public string DefaultLoggerFileDirectory { get; set; } =
+        Environment.GetEnvironmentVariable("DEFAULT_LOG_FILE_DIRECTORY")
+        ?? Path.Combine(Path.GetTempPath(), "mfdlabs", "logs");
+
+    /// <summary>
+    /// Gets or sets the file name for the optional default log file.
+    /// </summary>
+    public string DefaultLoggerFileName { get; set; } = "grid-bot.log";
+
+    /// <summary>
+    /// Gets or sets the maximum size of the active log file in bytes.
+    /// </summary>
+    public long DefaultLoggerFileMaxBytes { get; set; } = 100 * 1024 * 1024;
+
+    /// <summary>
+    /// Gets or sets the number of rotated log files to retain.
+    /// </summary>
+    public int DefaultLoggerFileRetainedCount { get; set; } = 7;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether rotated log files are gzip compressed.
+    /// </summary>
+    public bool DefaultLoggerFileCompressRotated { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the maximum combined size of active and rotated log files in bytes.
+    /// </summary>
+    public long DefaultLoggerFileMaxDirectoryBytes { get; set; } = 1024 * 1024 * 1024;
 
     /// <summary>
     /// Gets or sets the Discord URL for the primary support guild.

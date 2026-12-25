@@ -88,6 +88,13 @@ datasources:
     url: https://loki.wck02.vmminfra.dev
     jsonData:
       tlsSkipVerify: true
+      derivedFields:
+        - name: Trace ID
+          matcherType: label
+          matcherRegex: "^trace_id$"
+          datasourceUid: jaeger
+          url: '$${__value.raw}'
+          urlDisplayLabel: View trace
 EOH
 
         destination = "local/provisioning/datasources/datasource.yml"

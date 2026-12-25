@@ -14,8 +14,7 @@ using Discord.Commands;
 using Discord.WebSocket;
 
 using Microsoft.Extensions.Options;
-
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Prometheus;
 
@@ -33,7 +32,7 @@ using Prometheus;
 /// </exception>
 public partial class OnMessage(
     IOptions<RecoveryOptions> options,
-    ILogger logger
+    ILogger<OnMessage> logger
 )
 {
     // language=regex
@@ -43,7 +42,7 @@ public partial class OnMessage(
     private static partial Regex GetAllowedCommandRegex();
 
     private readonly RecoveryOptions _settings = options?.Value ?? throw new ArgumentNullException(nameof(options));
-    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<OnMessage> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     private readonly Counter _totalMessagesProcessed = Metrics.CreateCounter(
         "gridbot_recovery_messages_processed_total",
@@ -74,10 +73,7 @@ public partial class OnMessage(
         if (!GetAllowedCommandRegex().IsMatch(commandName)) return;
         if (!_settings.PreviousPhaseCommands.Contains(commandName.ToLowerInvariant())) return;
 
-        _logger.Warning(
-            "User tried to use previous phase command '{0}'.",
-            commandName
-        );
+        RecoveryLog.RecoveryCommandRejected(_logger, commandName);
 
 #if DEBUG
 

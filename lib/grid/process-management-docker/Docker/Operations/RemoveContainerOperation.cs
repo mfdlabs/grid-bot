@@ -6,7 +6,7 @@ namespace Grid.ProcessManagement.Docker;
 using System;
 using System.Threading.Tasks;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Represents the remove container operation.

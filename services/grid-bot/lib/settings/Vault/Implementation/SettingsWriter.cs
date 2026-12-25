@@ -9,8 +9,7 @@ using VaultSharp;
 using VaultSharp.V1.SecretsEngines.KeyValue.V2;
 
 using Microsoft.Extensions.Configuration;
-
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Default <see cref="ISettingsWriter"/>.
@@ -18,17 +17,23 @@ using Logging;
 /// <param name="client">The Vault client, or null when Vault is not in use.</param>
 /// <param name="mount">The Vault KV v2 mount point.</param>
 /// <param name="runtime">The runtime configuration provider.</param>
-/// <param name="logger">The <see cref="ILogger"/>.</param>
+/// <param name="logger">The structured logger.</param>
 /// <exception cref="ArgumentNullException">
 /// - <paramref name="runtime"/> cannot be null.
 /// - <paramref name="logger"/> cannot be null.
 /// </exception>
-public class SettingsWriter(IVaultClient client, string mount, RuntimeConfigurationProvider runtime, ILogger logger) : ISettingsWriter
+public class SettingsWriter(
+    IVaultClient client,
+    string mount,
+    RuntimeConfigurationProvider runtime,
+    ILogger<SettingsWriter> logger) : ISettingsWriter
 {
+
+
     private readonly IVaultClient _client = client;
     private readonly string _mount = mount;
     private readonly RuntimeConfigurationProvider _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
-    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<SettingsWriter> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <inheritdoc cref="ISettingsWriter.SetAsync(string, string, string)"/>
     public Task SetAsync(string section, string key, string value)
@@ -49,14 +54,54 @@ public class SettingsWriter(IVaultClient client, string mount, RuntimeConfigurat
 
         _runtime.SetMany(values.Select(pair => new KeyValuePair<string, string>(ConfigurationPath.Combine(section, pair.Key), pair.Value)));
 
-        if (_client == null) return;
+        LogWriteStarted(_logger, section, path, values.Count, _client is not null);
 
-        _logger.Information("Writing '{0}' to Vault at '{1}/{2}'", string.Join(", ", values.Keys), _mount, path);
+        if (_client == null)
+        {
+            LogWriteCompleted(_logger, section, values.Count, "runtime_only");
+            return;
+        }
 
-        await _client.V1.Secrets.KeyValue.V2.PatchSecretAsync(
-            path,
-            new PatchSecretDataRequest { Data = values.ToDictionary(pair => pair.Key, pair => (object)pair.Value) },
-            _mount
-        ).ConfigureAwait(false);
+        try
+        {
+            await _client.V1.Secrets.KeyValue.V2.PatchSecretAsync(
+                path,
+                new PatchSecretDataRequest { Data = values.ToDictionary(pair => pair.Key, pair => (object)pair.Value) },
+                _mount
+            ).ConfigureAwait(false);
+
+            LogWriteCompleted(_logger, section, values.Count, "vault");
+        }
+        catch (Exception ex)
+        {
+            LogWriteFailed(_logger, section, values.Count, ex);
+            throw;
+        }
     }
+
+    internal static void LogWriteStarted(ILogger<SettingsWriter> logger, string section, string path, int valueCount, bool vaultEnabled)
+        => logger.LogInformation(
+            Grid.Bot.Observability.LogEventCatalog.SettingsWriteStarted,
+            "Settings write started for {section}; path: {path}; value count: {value_count}; Vault enabled: {vault_enabled}",
+            section,
+            path,
+            valueCount,
+            vaultEnabled);
+
+    internal static void LogWriteCompleted(ILogger<SettingsWriter> logger, string section, int valueCount, string outcome)
+        => logger.LogInformation(
+            Grid.Bot.Observability.LogEventCatalog.SettingsWriteCompleted,
+            "Settings write completed for {section}; value count: {value_count}; outcome: {outcome}",
+            section,
+            valueCount,
+            outcome);
+
+    internal static void LogWriteFailed(ILogger<SettingsWriter> logger, string section, int valueCount, Exception exception)
+        => logger.LogError(
+            Grid.Bot.Observability.LogEventCatalog.SettingsWriteFailed,
+            exception,
+            "Settings write failed for {section}; value count: {value_count}; outcome: {outcome}",
+            section,
+            valueCount,
+            "failure");
 }

@@ -5,7 +5,7 @@ namespace Grid.ProcessManagement.Docker;
 
 using System.Threading.Tasks;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Represents the kill container operation.

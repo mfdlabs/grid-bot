@@ -7,10 +7,10 @@ using System.Threading.Tasks;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
-
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Extensions;
+using Utility;
 
 /// <summary>
 /// Syncs the Vault secrets with the current options structure from the local configuration.
@@ -24,32 +24,38 @@ internal static class LocalConfigSync
     /// <param name="dryRun">When true, only reports the changes.</param>
     public static async Task RunAsync(bool dryRun)
     {
-        var logger = Logger.Singleton;
-
-        logger.LogLevel = LogLevel.Verbose;
-        logger.Information("Syncing local configuration to Vault{0} and exiting!", dryRun ? " (dry run)" : string.Empty);
-
         var services = new ServiceCollection();
 
         services.AddAppConfiguration(localOnly: true);
+        services.AddGlobalLogger();
 
         using var provider = services.BuildServiceProvider();
+        var structuredLogger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("Grid.Bot.LocalConfigSync");
+
+        structuredLogger.LogInformation(
+            "Syncing local configuration to Vault and exiting; dry_run={dry_run}",
+            dryRun);
 
         var global = provider.GetRequiredService<IOptions<GlobalOptions>>().Value;
         if (string.IsNullOrWhiteSpace(global.VaultAddress))
         {
-            logger.Error("No Vault address is configured, nothing to sync to.");
+            structuredLogger.LogWarning("No Vault address is configured; nothing to sync");
 
             return;
         }
 
-        var client = new VaultFactory(logger).CreateClient(global.VaultAddress, global.VaultCredential);
-        var synchronizer = new VaultSettingsSynchronizer(client, EnvironmentDataProvider.VaultMountPath, logger);
+        var client = new VaultFactory(
+            provider.GetRequiredService<ILoggerFactory>().CreateLogger<VaultFactory>())
+            .CreateClient(global.VaultAddress, global.VaultCredential);
+        var synchronizer = new VaultSettingsSynchronizer(
+            client,
+            EnvironmentDataProvider.VaultMountPath,
+            structuredLogger);
 
         foreach (var section in SettingsSections.All)
         {
             var optionsType = typeof(IOptions<>).MakeGenericType(section.OptionsType);
-            var options = optionsType.GetProperty(nameof(IOptions<object>.Value)).GetValue(provider.GetRequiredService(optionsType));
+            var options = optionsType.GetProperty(nameof(IOptions<>.Value)).GetValue(provider.GetRequiredService(optionsType));
 
             var values = section.OptionsType
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance)

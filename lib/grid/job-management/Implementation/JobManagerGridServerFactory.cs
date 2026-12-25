@@ -3,7 +3,9 @@ namespace Grid.JobManagement;
 using System;
 using System.Runtime.InteropServices;
 
-using Logging;
+using Microsoft.Extensions.Logging;
+
+using Microsoft.Extensions.Logging;
 using ClientSettings.Client;
 
 using PortManagement;
@@ -16,14 +18,19 @@ using ProcessManagement.Docker;
 /// </summary>
 public class JobManagerGridServerFactory : IJobManagerGridServerFactory
 {
-    /// <inheritdoc cref="IJobManagerGridServerFactory.GetJobManager(ILogger, IClientSettingsClient, IJobManagerSettings)"/>
-    public IJobManagerGridServer GetJobManager(ILogger logger, IClientSettingsClient clientSettingsClient, IJobManagerSettings settings)
+    /// <inheritdoc cref="IJobManagerGridServerFactory.GetJobManager(ILogger, ILogger{PortAllocator}, IClientSettingsClient, IJobManagerSettings)"/>
+    public IJobManagerGridServer GetJobManager(
+        ILogger logger,
+        ILogger<PortAllocator> portLogger,
+        IClientSettingsClient clientSettingsClient,
+        IJobManagerSettings settings)
     {
         if (logger == null) throw new ArgumentNullException(nameof(logger));
+        if (portLogger == null) throw new ArgumentNullException(nameof(portLogger));
         if (clientSettingsClient == null) throw new ArgumentNullException(nameof(clientSettingsClient));
         if (settings == null) throw new ArgumentNullException(nameof(settings));
 
-        var portAllocator = new PortAllocator(logger);
+        var portAllocator = new PortAllocator(portLogger);
 
         JobManagerBase jobManager;
 

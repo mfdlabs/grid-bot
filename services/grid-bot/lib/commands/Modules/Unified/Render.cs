@@ -22,7 +22,7 @@ using Grid.Bot.Telemetry;
 
 using Microsoft.Extensions.Options;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Grid.Commands;
 using Grid.ProcessManagement.Core;
@@ -141,7 +141,7 @@ public class Render
     private readonly ISettingsWriter _settingsWriter;
 
     private AvatarOptions _avatarSettings => _avatarOptions.CurrentValue;
-    private readonly ILogger _logger;
+    private readonly ILogger<Render> _logger;
     private readonly IJobManager _jobManager;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IRateLimiterRegistry _rateLimiterRegistry;
@@ -173,7 +173,7 @@ public class Render
     /// </exception>
     public Render(
         IOptionsMonitor<AvatarOptions> avatarOptions,
-        ILogger logger,
+        ILogger<Render> logger,
         IJobManager jobManager,
         IHttpClientFactory httpClientFactory,
         IRateLimiterRegistry rateLimiterRegistry,
@@ -212,7 +212,7 @@ public class Render
         _avatarThumbnailsIdsNotToUseTotal.Set(_idsNotToUse.Count);
 
         if (!_idsNotToUse.IsEmpty)
-            _logger.Warning("Blacklisted user IDs: {0}", string.Join(", ", _avatarSettings.BlacklistUserIds));
+            _logger.LogWarning("Blacklisted user IDs: {user_ids}", string.Join(", ", _avatarSettings.BlacklistUserIds));
 
         Task.Factory.StartNew(PersistBlacklistedIdsThread, TaskCreationOptions.LongRunning);
     }
@@ -232,8 +232,8 @@ public class Render
             var newIds = _idsNotToUse.Except(_avatarSettings.BlacklistUserIds).ToArray();
             var removedIds = _avatarSettings.BlacklistUserIds.Except(_idsNotToUse).ToArray();
 
-            _logger.Warning(
-                "Blacklisted user IDs were updated. New IDs: {0}, Removed IDs: {1}",
+            _logger.LogWarning(
+                "Blacklisted user IDs were updated. new_ids={new_ids}, removed_ids={removed_ids}",
                 string.Join(", ", newIds),
                 string.Join(", ", removedIds)
             );
@@ -248,7 +248,7 @@ public class Render
             }
             catch (Exception ex)
             {
-                _logger.Warning("Failed to persist blacklisted user IDs: {0}", ex.Message);
+                _logger.LogWarning("Failed to persist blacklisted user IDs: {error_message}", ex.Message);
             }
 
             _avatarThumbnailsIdsNotToUseTotal.Inc();
@@ -268,7 +268,7 @@ public class Render
 
         if (reason == RemovalReason.Expired)
         {
-            _logger.Warning("The local cache entry '{0}' expired.", path);
+            _logger.LogWarning("The local cache entry '{path}' expired.", path);
 
             try
             {
@@ -276,7 +276,7 @@ public class Render
             }
             catch (Exception ex)
             {
-                _logger.Error(ex);
+                _logger.LogError(ex, "Failed to delete expired local cache entry.");
             }
         }
     }
@@ -385,8 +385,8 @@ public class Render
     {
         _avatarThumbnailsLocalCacheSize.Inc();
 
-        _logger.Warning(
-            "Entry for user '{0}' with the thumbnail command type of '{1}' was not found in the local cache, " +
+        _logger.LogWarning(
+            "Entry for user '{user_id}' with thumbnail_command_type='{thumbnail_command_type}' was not found in the local cache; " +
             "fetching from rbx-thumbnails and caching locally.",
             userId,
             thumbnailCommandType
@@ -403,8 +403,8 @@ public class Render
     {
         _avatarThumbnailsOptedInToRbxThumbnailsTotal.Inc();
 
-        _logger.Warning(
-            "Trying to fetch the thumbnail for user '{0}' via rbx-thumbnails with the dimensions of {1}x{2}",
+        _logger.LogWarning(
+            "Trying to fetch thumbnail for user '{user_id}' via rbx-thumbnails with dimensions {width}x{height}",
             userId,
             _avatarSettings.RenderXDimension,
             _avatarSettings.RenderYDimension
@@ -491,8 +491,8 @@ public class Render
     {
         var url = GetAvatarFetchUrl(userId, placeId);
 
-        _logger.Warning(
-            "Trying to render user '{0}' in place '{1}' with the dimensions of {2}x{3} with the url '{4}'",
+        _logger.LogWarning(
+            "Trying to render user '{user_id}' in place '{place_id}' with dimensions {width}x{height} using url '{url}'",
             userId,
             placeId,
             sizeX,
@@ -553,7 +553,7 @@ public class Render
 
                 _avatarThumbnailsLegacyErrorTotal.Inc();
 
-                _logger.Error("The first return argument for the render was null, this may be an issue with the grid server.");
+                _logger.LogError("The first return argument for the render was null; this may indicate a grid server issue.");
 
                 return (null, null);
             }
@@ -561,7 +561,7 @@ public class Render
         catch (Exception ex)
         {
             Task.Run(() => _jobManager.CloseJob(job, false));
-            _logger.Error(ex);
+            _logger.LogError(ex, "Failed to render the legacy thumbnail.");
             _avatarThumbnailsLegacyErrorTotal.Inc();
 
             return (null, null);
@@ -730,15 +730,14 @@ public class Render
         {
             GridBotMetrics.Renders.InvalidInputs.WithLabels(MetricLabelValues.RenderInvalidInput.BannedUser).Inc();
 
-            _logger.Warning("The input user ID of {0} was linked to a banned user account.", userId);
+            _logger.LogWarning("The input user ID {user_id} was linked to a banned user account.", userId);
             await context.RespondAsync($"The user '{userNameOrId}' is banned or does not exist.").ConfigureAwait(false);
 
             return;
         }
 
-        _logger.Information(
-            "Trying to render the character for the user '{0}' with the place '{1}', " +
-            "and the dimensions of {2}x{3}",
+        _logger.LogInformation(
+            "Trying to render the character for user '{user_id}' with place '{place_id}' and dimensions {width}x{height}",
             userId,
             _avatarSettings.PlaceIdForRenders,
             _avatarSettings.RenderXDimension,
@@ -789,7 +788,7 @@ public class Render
 
             GridBotMetrics.Renders.RbxThumbnailsErrors.WithLabels(e.State.ToString()).Inc();
 
-            _logger.Warning("The thumbnail service responded with the following state: {0}, message: {1}", e.State, e.Message);
+            _logger.LogWarning("The thumbnail service responded with state={state}, message={message}", e.State, e.Message);
 
             if (e.State == ThumbnailResponseState.InReview)
             {
@@ -806,7 +805,7 @@ public class Render
         {
             record.Outcome = MetricOutcomes.Exception;
 
-            _logger.Error("An error occurred while rendering the character for the user '{0}': {1}", userNameOrId, e);
+            _logger.LogError(e, "An error occurred while rendering the character for user '{user}'", userNameOrId);
 
             await context.RespondAsync("An error occurred while rendering the character.").ConfigureAwait(false);
         }

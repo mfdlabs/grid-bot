@@ -3,17 +3,21 @@ namespace Grid.Bot.Extensions;
 using System;
 using System.ComponentModel;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text.Json;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 using VaultSharp;
 
-using Logging;
-
 using Grid.ProcessManagement;
 using Grid.ProcessManagement.Docker;
+using Grid.Bot.Utility;
+using Grid.Bot.Observability;
 
 /// <summary>
 /// Extension methods for registering the application configuration.
@@ -54,10 +58,49 @@ public static class AppConfigurationExtensions
 
         if (!localOnly && !string.IsNullOrWhiteSpace(bootstrapOptions.VaultAddress))
         {
-            vaultClient = new VaultFactory(Logger.Singleton)
+            using var bootstrapLoggerFactory = LoggerFactory.Create(logging =>
+            {
+                logging.Configure(options => options.ActivityTrackingOptions =
+                    ActivityTrackingOptions.TraceId
+                    | ActivityTrackingOptions.SpanId
+                    | ActivityTrackingOptions.ParentId
+                    | ActivityTrackingOptions.TraceState);
+                logging.SetMinimumLevel(LogLevel.Trace);
+
+                if (bootstrapOptions.DefaultLoggerLogToConsole)
+                {
+                    logging.AddJsonConsole(options =>
+                    {
+                        options.IncludeScopes = true;
+                        options.TimestampFormat = "O";
+                        options.UseUtcTimestamp = true;
+                        options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
+                    });
+                    var consoleLevel = bootstrapOptions.DefaultLoggerConsoleLevel ?? bootstrapOptions.DefaultLoggerLevel;
+                    logging.AddFilter<ConsoleLoggerProvider>(
+                        (_, level) => level >= consoleLevel);
+                }
+
+                if (bootstrapOptions.DefaultLoggerLogToFile)
+                {
+                    logging.AddProvider(new JsonFileLoggerProvider(
+                        bootstrapOptions.DefaultLoggerFileDirectory,
+                        bootstrapOptions.DefaultLoggerFileName,
+                        bootstrapOptions.DefaultLoggerFileMaxBytes,
+                        bootstrapOptions.DefaultLoggerFileRetainedCount,
+                        bootstrapOptions.DefaultLoggerFileCompressRotated,
+                        bootstrapOptions.DefaultLoggerFileMaxDirectoryBytes));
+                    var fileLevel = bootstrapOptions.DefaultLoggerFileLevel ?? bootstrapOptions.DefaultLoggerLevel;
+                    logging.AddFilter<JsonFileLoggerProvider>(
+                        (_, level) => level >= fileLevel);
+                }
+            });
+            var bootstrapLogger = bootstrapLoggerFactory.CreateLogger<VaultFactory>();
+
+            vaultClient = new VaultFactory(bootstrapLogger)
                 .CreateClient(bootstrapOptions.VaultAddress, bootstrapOptions.VaultCredential);
 
-            builder.AddGridBotVault(vaultClient, Logger.Singleton);
+            builder.AddGridBotVault(vaultClient, bootstrapLoggerFactory.CreateLogger("Grid.Bot.VaultConfiguration"));
         }
 
         if (!localOnly) builder.Add(runtime);
@@ -68,11 +111,11 @@ public static class AppConfigurationExtensions
         var environment = new ConfigurationBuilder().AddEnvironmentVariables().Build();
 
         services.AddSingleton<IConfiguration>(configuration);
-        services.AddSingleton<ISettingsWriter>(new SettingsWriter(
+        services.AddSingleton<ISettingsWriter>(provider => new SettingsWriter(
             vaultClient,
             EnvironmentDataProvider.VaultMountPath,
             runtime.Provider,
-            Logger.Singleton
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SettingsWriter>>()
         ));
 
         void AddOptions<T>(string section) where T : class

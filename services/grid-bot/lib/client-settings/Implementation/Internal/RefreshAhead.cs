@@ -4,6 +4,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 
 /// <summary>
@@ -17,6 +19,7 @@ internal class RefreshAhead<T> : IDisposable
 
     private readonly Timer _RefreshTimer;
     private readonly Func<T, T> _RefreshDelegate;
+    private readonly ILogger _logger;
 
     /// <summary>
     /// Gets the interval since refresh.
@@ -57,9 +60,22 @@ internal class RefreshAhead<T> : IDisposable
     /// <param name="refreshDelegate">The refresh delegate.</param>
     /// <exception cref="ArgumentNullException"><paramref name="refreshDelegate"/> is <see langword="null"/>.</exception>
     public RefreshAhead(T initialValue, TimeSpan refreshInterval, Func<T, T> refreshDelegate)
+        : this(initialValue, refreshInterval, refreshDelegate, NullLogger.Instance)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RefreshAhead{T}"/> class.
+    /// </summary>
+    /// <param name="initialValue">The initial value.</param>
+    /// <param name="refreshInterval">The refresh interval.</param>
+    /// <param name="refreshDelegate">The refresh delegate.</param>
+    /// <param name="logger">The logger.</param>
+    public RefreshAhead(T initialValue, TimeSpan refreshInterval, Func<T, T> refreshDelegate, ILogger logger)
     {
         _RefreshInterval = refreshInterval;
         _RefreshDelegate = refreshDelegate ?? throw new ArgumentNullException(nameof(refreshDelegate));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         Value = initialValue;
         _LastRefresh = DateTime.UtcNow;
@@ -106,7 +122,7 @@ internal class RefreshAhead<T> : IDisposable
         }
         catch (Exception ex)
         {
-            Logging.Logger.Singleton.Error(ex);
+            _logger.LogError(ex, "Refresh-ahead cache refresh failed.");
         }
         finally
         {
@@ -136,6 +152,16 @@ internal class RefreshAhead<T> : IDisposable
         => new(refreshDelegate(default(T)), refreshInterval, refreshDelegate);
 
     /// <summary>
+    /// Constructs and populates a new instance with a logger.
+    /// </summary>
+    /// <param name="refreshInterval">The refresh interval.</param>
+    /// <param name="refreshDelegate">The refresh delegate.</param>
+    /// <param name="logger">The logger.</param>
+    /// <returns>A new instance of <see cref="RefreshAhead{T}"/>.</returns>
+    public static RefreshAhead<T> ConstructAndPopulate(TimeSpan refreshInterval, Func<T, T> refreshDelegate, ILogger logger)
+        => new(refreshDelegate(default(T)), refreshInterval, refreshDelegate, logger);
+
+    /// <summary>
     /// Constructs the and populates a new instance of <see cref="RefreshAhead{T}"/>.
     /// </summary>
     /// <param name="refreshInterval">The refresh interval.</param>
@@ -152,6 +178,20 @@ internal class RefreshAhead<T> : IDisposable
     /// <returns>A new instance of <see cref="RefreshAhead{T}"/>.</returns>
     public static RefreshAhead<T> ConstructAndPopulate(TimeSpan refreshInterval, Func<T, Task<T>> refreshDelegate) 
         => new(refreshDelegate(default(T)).GetAwaiter().GetResult(), refreshInterval, arg => refreshDelegate(arg).GetAwaiter().GetResult());
+
+    /// <summary>
+    /// Constructs and populates a new instance with an asynchronous delegate and logger.
+    /// </summary>
+    /// <param name="refreshInterval">The refresh interval.</param>
+    /// <param name="refreshDelegate">The refresh delegate.</param>
+    /// <param name="logger">The logger.</param>
+    /// <returns>A new instance of <see cref="RefreshAhead{T}"/>.</returns>
+    public static RefreshAhead<T> ConstructAndPopulate(TimeSpan refreshInterval, Func<T, Task<T>> refreshDelegate, ILogger logger)
+        => new(
+            refreshDelegate(default(T)).GetAwaiter().GetResult(),
+            refreshInterval,
+            arg => refreshDelegate(arg).GetAwaiter().GetResult(),
+            logger);
 
     #region IDisposable Members
 

@@ -10,8 +10,7 @@ using Discord.Interactions;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
-
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Events;
 using Utility;
@@ -28,7 +27,7 @@ public static class IServiceProviderExtensions
     /// <param name="services">The <see cref="IServiceProvider"/>.</param>
     public static void UploadAllLogFilesToBacktrace(this IServiceProvider services)
     {
-        var logger = services.GetRequiredService<ILogger>();
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Grid.Bot.ServiceProvider");
         var backtraceOptions = services.GetRequiredService<IOptionsMonitor<BacktraceOptions>>();
         var backtraceUtility = services.GetService<IBacktraceUtility>();
 
@@ -41,7 +40,7 @@ public static class IServiceProviderExtensions
         }
         catch (Exception ex)
         {
-            logger.Warning($"Log file upload to Backtrace failed: {ex}");
+            logger.LogWarning(ex, "Log file upload to Backtrace failed");
         }
     }
 
@@ -70,8 +69,8 @@ public static class IServiceProviderExtensions
 
         if (string.IsNullOrEmpty(discordSettings.BotToken))
         {
-            var logger = services.GetRequiredService<ILogger>();
-            logger.Warning("Discord bot token is not set! Cannot start Discord client.");
+            var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Grid.Bot.ServiceProvider");
+            logger.LogWarning("Discord bot token is not set; cannot start Discord client");
 
             return;
         }

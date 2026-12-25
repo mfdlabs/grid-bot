@@ -4,7 +4,7 @@ namespace Grid.ProcessManagement.Docker;
 
 using System;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Represents an <see cref="ILogger"/> wrapper.
@@ -25,6 +25,9 @@ public class DockerLogger : IProgress<JSONMessage>
     /// <inheritdoc cref="IProgress{T}.Report(T)"/>
     public void Report(JSONMessage value)
     {
-        _Logger.Information("Docker progress log: {0} {1}", value.Status, value.ProgressMessage);
+        _Logger.Debug(
+            "Docker progress event; status={status}, progress_message_length={progress_message_length}",
+            value.Status,
+            value.ProgressMessage?.Length ?? 0);
     }
 }

@@ -3,7 +3,7 @@ namespace Grid.JobManagement;
 using System;
 using System.Collections.Generic;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Grid;
 using Grid.Client;

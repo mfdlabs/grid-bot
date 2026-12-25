@@ -10,8 +10,6 @@ using Microsoft.CodeAnalysis.CSharp.Scripting;
 
 using Newtonsoft.Json;
 
-using Logging;
-
 using Models;
 
 internal class Program
@@ -115,9 +113,6 @@ internal class Program
 
     private static void Main(string[] args)
     {
-        Logger.ConcurrentLoggingEnabled = false; // Disable concurrent logging for this process to avoid issues with redirected output
-        Logger.LogPrefixesEnabled = false;
-
         var scriptFilePath = args[0];
 
         var timing = Stopwatch.StartNew();

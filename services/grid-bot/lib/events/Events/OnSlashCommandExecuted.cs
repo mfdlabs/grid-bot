@@ -1,3 +1,4 @@
+
 namespace Grid.Bot.Events;
 
 using System;
@@ -15,7 +16,7 @@ using Microsoft.Extensions.Options;
 using Prometheus;
 using Grid.Bot.Metrics;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Utility;
 using Extensions;
@@ -26,7 +27,7 @@ using Extensions;
 /// <remarks>
 /// Construct a new instance of <see cref="OnInteractionExecuted"/>.
 /// </remarks>
-/// <param name="logger">The <see cref="ILogger"/>.</param>
+/// <param name="logger">The <see cref="ILogger{TCategoryName}"/>.</param>
 /// <param name="backtraceUtility">The <see cref="BacktraceUtility"/>.</param>
 /// <param name="discordRolesOptions">The <see cref="DiscordRolesOptions"/>.</param>
 /// <exception cref="ArgumentNullException">
@@ -35,7 +36,7 @@ using Extensions;
 /// - <paramref name="discordRolesOptions"/> cannot be null.
 /// </exception>
 public class OnInteractionExecuted(
-    ILogger logger,
+    ILogger<OnInteractionExecuted> logger,
     IBacktraceUtility backtraceUtility,
     IOptionsMonitor<DiscordRolesOptions> discordRolesOptions
 )
@@ -46,7 +47,7 @@ public class OnInteractionExecuted(
 
     private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
 
-    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<OnInteractionExecuted> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IBacktraceUtility _backtraceUtility = backtraceUtility ?? throw new ArgumentNullException(nameof(backtraceUtility));
 
     /// <summary>
@@ -60,7 +61,30 @@ public class OnInteractionExecuted(
         if (context.Interaction is not SocketInteraction interaction)
             return;
 
-        InteractionExecutionTracker.Complete(interaction, OutcomeClassifier.FromInteractionResult(result));
+        var commandName = command.Name;
+        var outcome = OutcomeClassifier.FromInteractionResult(result);
+        var resultName = result.Error?.ToString() ?? "success";
+        var durationMs = InteractionExecutionTracker.ElapsedMilliseconds(interaction);
+        LogCompletion(
+            _logger,
+            result.IsSuccess ? LogLevel.Information : LogLevel.Warning,
+            commandName,
+            resultName,
+            outcome,
+            interaction.User.Id,
+            interaction.Channel.Id,
+            context.Guild?.Id);
+        OnInteraction.LogCompletion(
+            _logger,
+            commandName,
+            interaction.Type.ToString(),
+            outcome,
+            interaction.User.Id,
+            interaction.Channel.Id,
+            context.Guild?.Id,
+            durationMs);
+
+        InteractionExecutionTracker.Complete(interaction, outcome);
 
         if (!result.IsSuccess)
         {
@@ -81,7 +105,10 @@ public class OnInteractionExecuted(
             // Check if it is a Missing Permissions exception from Discord.
             if (ex is Discord.Net.HttpException httpException)
             {
-                _logger.Warning("Got a discord HTTP exception ({0}), when executing command '{1}'", httpException.Message, command.ToString());
+                _logger.LogWarning(
+                    httpException,
+                    "Got a discord HTTP exception when executing command {command_name}",
+                    commandName);
 
                 return;
             }
@@ -94,7 +121,7 @@ public class OnInteractionExecuted(
             switch (ex)
             {
                 case ApplicationException _:
-                    _logger.Warning("Application threw an exception {0}", ex.ToString());
+                    _logger.LogWarning(ex, "Application threw an exception while executing command {command_name}", commandName);
 
                     await interaction.FollowupAsync(
                         text: ex.Message
@@ -103,7 +130,10 @@ public class OnInteractionExecuted(
                     return;
             }
 
-            _logger.Error("[EID-{0}] An unexpected error occurred: {1}", exceptionId.ToString(), ex.ToString());
+            _logger.LogError(
+                ex,
+                "[EID-{exception_id}] An unexpected error occurred",
+                exceptionId);
 
 #if DEBUG
             var detail = ex.ToString();
@@ -133,4 +163,25 @@ public class OnInteractionExecuted(
 #endif
         }
     }
+
+    internal static void LogCompletion(
+        ILogger logger,
+        LogLevel level,
+        string commandName,
+        string result,
+        string outcome,
+        ulong userId,
+        ulong channelId,
+        ulong? guildId)
+        => logger.Log(
+            level,
+            Grid.Bot.Observability.LogEventCatalog.InteractionExecuted,
+            "Interaction command executed {command_name} {command_type} {result} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id}",
+            commandName,
+            "interaction",
+            result,
+            outcome,
+            userId,
+            channelId,
+            guildId);
 }

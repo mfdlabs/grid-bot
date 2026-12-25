@@ -1,6 +1,6 @@
 namespace Grid.Bot;
 
-using Logging;
+using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 /// <summary>
 /// The protocol used to export traces and logs over OTLP.
@@ -93,6 +93,31 @@ public class TelemetryOptions
     /// Gets or sets the most verbose level that is exported. Messages more verbose than this are not exported.
     /// </summary>
     public LogLevel LoggingMinimumLevel { get; set; } = LogLevel.Information;
+
+    /// <summary>
+    /// Gets or sets the maximum number of log records buffered for OTLP export.
+    /// </summary>
+    public int LoggingOtlpMaxQueueSize { get; set; } = 2048;
+
+    /// <summary>
+    /// Gets or sets the maximum number of log records sent in one OTLP batch.
+    /// </summary>
+    public int LoggingOtlpMaxExportBatchSize { get; set; } = 512;
+
+    /// <summary>
+    /// Gets or sets the delay between OTLP log batch exports in milliseconds.
+    /// </summary>
+    public int LoggingOtlpScheduledDelayMilliseconds { get; set; } = 5000;
+
+    /// <summary>
+    /// Gets or sets the maximum time allowed for an OTLP log batch export in milliseconds.
+    /// </summary>
+    public int LoggingOtlpExporterTimeoutMilliseconds { get; set; } = 30000;
+
+    /// <summary>
+    /// Gets or sets the network request timeout for the OTLP log exporter in milliseconds.
+    /// </summary>
+    public int LoggingOtlpRequestTimeoutMilliseconds { get; set; } = 10000;
 
     /// <summary>
     /// Gets or sets the service name reported with logs.

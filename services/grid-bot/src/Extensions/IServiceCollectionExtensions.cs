@@ -1,10 +1,12 @@
 namespace Grid.Bot.Extensions;
 
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 using Discord;
 using Discord.Rest;
@@ -14,8 +16,11 @@ using Discord.Interactions;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
-
-using Logging;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Console;
+using MILogger = Microsoft.Extensions.Logging.ILogger;
+using MILoggerFactory = Microsoft.Extensions.Logging.ILoggerFactory;
 
 using Events;
 using Utility;
@@ -23,6 +28,7 @@ using Commands;
 using ClientSettings;
 using UnifiedCommands.Public;
 
+using Grid.Bot.Observability;
 using Grid.JobManagement;
 using Grid.PortManagement;
 using Grid.ProcessManagement;
@@ -69,17 +75,90 @@ public static class IServiceCollectionExtensions
     /// <returns>The <see cref="IServiceCollection"/>.</returns>
     public static IServiceCollection AddGlobalLogger(this IServiceCollection services)
     {
-        services.AddSingleton<ILogger>(provider =>
-        {
-            var globalOptions = provider
-                .GetRequiredService<IOptionsMonitor<GlobalOptions>>();
+        services.AddLogging(builder => builder
+            .SetMinimumLevel(LogLevel.Trace)
+            .Configure(options => options.ActivityTrackingOptions =
+                ActivityTrackingOptions.TraceId
+                | ActivityTrackingOptions.SpanId
+                | ActivityTrackingOptions.ParentId
+                | ActivityTrackingOptions.TraceState)
+            .AddJsonConsole(options =>
+            {
+                options.IncludeScopes = true;
+                options.TimestampFormat = "O";
+                options.UseUtcTimestamp = true;
+                options.JsonWriterOptions = new JsonWriterOptions
+                {
+                    Indented = false
+                };
+            }))
+        .AddSingleton<IConfigureOptions<LoggerFilterOptions>>(provider =>
+            new ConfigureOptions<LoggerFilterOptions>(options =>
+            {
+                var globalOptions = provider.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
+                var globalOptionsMonitor = provider.GetService<IOptionsMonitor<GlobalOptions>>();
+                var telemetryOptionsMonitor = provider.GetService<IOptionsMonitor<TelemetryOptions>>();
 
-            return new Logger(
-                name: globalOptions.CurrentValue.DefaultLoggerName,
-                logLevelGetter: () => globalOptions.CurrentValue.DefaultLoggerLevel,
-                logToConsole: globalOptions.CurrentValue.DefaultLoggerLogToConsole
-            );
-        });
+                var defaultLevel = globalOptions?.DefaultLoggerLevel ?? LogLevel.Information;
+
+                options.MinLevel = LogLevel.Trace;
+                options.Rules.Add(new LoggerFilterRule(
+                    typeof(ConsoleLoggerProvider).FullName,
+                    categoryName: null,
+                    LogLevel.Trace,
+                    filter: (_, _, level) =>
+                    {
+                        var current = globalOptionsMonitor?.CurrentValue;
+                        var minimum = current?.DefaultLoggerConsoleLevel
+                            ?? current?.DefaultLoggerLevel
+                            ?? defaultLevel;
+
+                        return current?.DefaultLoggerLogToConsole != false && level >= minimum;
+                    }));
+
+                options.Rules.Add(new LoggerFilterRule(
+                    typeof(JsonFileLoggerProvider).FullName,
+                    categoryName: null,
+                    LogLevel.Trace,
+                    filter: (_, _, level) =>
+                    {
+                        var current = globalOptionsMonitor?.CurrentValue;
+                        var minimum = current?.DefaultLoggerFileLevel
+                            ?? current?.DefaultLoggerLevel
+                            ?? defaultLevel;
+
+                        return current?.DefaultLoggerLogToFile == true && level >= minimum;
+                    }));
+
+                if (telemetryOptionsMonitor is not null)
+                {
+                    options.Rules.Add(new LoggerFilterRule(
+                        typeof(OpenTelemetry.Logs.OpenTelemetryLoggerProvider).FullName,
+                        categoryName: null,
+                        LogLevel.Trace,
+                        filter: (_, _, level) =>
+                        {
+                            var current = telemetryOptionsMonitor.CurrentValue;
+                            return current.LoggingEnabled && level >= current.LoggingMinimumLevel;
+                        }));
+                }
+            }))
+        .AddSingleton<ILoggerProvider>(provider =>
+        {
+            var options = provider.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
+
+            return options?.DefaultLoggerLogToFile == true
+                ? new JsonFileLoggerProvider(
+                    options.DefaultLoggerFileDirectory,
+                    options.DefaultLoggerFileName,
+                    options.DefaultLoggerFileMaxBytes,
+                    options.DefaultLoggerFileRetainedCount,
+                    options.DefaultLoggerFileCompressRotated,
+                    options.DefaultLoggerFileMaxDirectoryBytes)
+                : NullLoggerProvider.Instance;
+        })
+        .AddSingleton<MILogger>(provider =>
+            provider.GetRequiredService<MILoggerFactory>().CreateLogger(nameof(IServiceCollectionExtensions)));
 
         return services;
     }
@@ -93,22 +172,13 @@ public static class IServiceCollectionExtensions
     {
         services.AddSingleton<IJobManagerGridServer>(provider =>
         {
-            var gridOptions = provider.GetRequiredService<IOptionsMonitor<GridOptions>>();
-            var gridSettings = gridOptions.CurrentValue;
-
-            var logger = new Logger(
-                name: gridSettings.JobManagerLoggerName,
-                logLevelGetter: () => gridOptions.CurrentValue.JobManagerLogLevel,
-                logToConsole: gridSettings.JobManagerLogToConsole
-            );
-
             var clientSettingsClient = new ClientSettingsFactoryProxyClient(provider.GetRequiredService<IClientSettingsFactory>());
 
-            var portAllocator = new PortAllocator(logger);
             var jobManagerFactory = new JobManagerGridServerFactory();
 
             var jobManagerGridServer = jobManagerFactory.GetJobManager(
-                logger,
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<JobManagerGridServerFactory>>(),
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<PortAllocator>>(),
                 clientSettingsClient,
                 provider.GetRequiredService<GridServerSettings>()
             );
@@ -159,8 +229,8 @@ public static class IServiceCollectionExtensions
 
             return new ClientSettingsFactory(
                 vaultClient,
-                provider.GetRequiredService<ILogger>(),
-                clientSettingsOptions
+                clientSettingsOptions,
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory>>()
             );
         });
 

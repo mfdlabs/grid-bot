@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Utility;
 using Extensions;
@@ -23,7 +23,7 @@ public class ClientSettings
 
     private readonly IOptionsMonitor<ClientSettingsOptions> _options;
     private ClientSettingsOptions _settings => _options.CurrentValue;
-    private readonly ILogger _logger;
+    private readonly ILogger<ClientSettings> _logger;
     private readonly IClientSettingsFactory _clientSettingsFactory;
 
     /// <summary>
@@ -37,7 +37,7 @@ public class ClientSettings
     /// - <paramref name="logger"/> cannot be null.
     /// - <paramref name="clientSettingsFactory"/> cannot be null.
     /// </exception>
-    public ClientSettings(IOptionsMonitor<ClientSettingsOptions> options, ILogger logger, IClientSettingsFactory clientSettingsFactory)
+    public ClientSettings(IOptionsMonitor<ClientSettingsOptions> options, ILogger<ClientSettings> logger, IClientSettingsFactory clientSettingsFactory)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -62,7 +62,7 @@ public class ClientSettings
 
         if (!_settings.PermissibleReadApplications.Contains(applicationName) && !context.Request.HasValidApiKey(_settings))
         {
-            _logger.Warning("User {0} read attempt on non permissible read application ({1})", context.Connection.RemoteIpAddress, applicationName);
+            _logger.LogWarning("User {remote_address} read attempt on non-permissible application {application}", context.Connection.RemoteIpAddress, applicationName);
 
             context.Response.StatusCode = 403;
             await context.Response.WriteRbxError(_invalidAppNameError);

@@ -79,4 +79,11 @@ internal static class InteractionExecutionTracker
             .WithLabels(entry.InteractionType, entry.CommandName, outcome)
             .Observe(entry.Stopwatch.Elapsed.TotalSeconds);
     }
+
+    /// <summary>
+    /// Gets the elapsed execution time for an interaction, or zero when it is not tracked.
+    /// </summary>
+    internal static long ElapsedMilliseconds(SocketInteraction interaction)
+        => _entries.TryGetValue(interaction, out var entry) ? entry.Stopwatch.ElapsedMilliseconds : 0;
+
 }

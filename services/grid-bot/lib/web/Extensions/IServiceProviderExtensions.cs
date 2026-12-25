@@ -1,6 +1,8 @@
 namespace Grid.Bot.Web;
 
 using System;
+using System.Diagnostics;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
@@ -11,18 +13,20 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
 
 using Prometheus;
 
-using Logging;
 using Utility;
 using ClientSettings;
 
 using Routes;
 using Middleware;
 using Extensions;
+using Grid.Bot.Observability;
+using Grid.Bot;
 
 /// <summary>
 /// gRPC extensions for the <see cref="IServiceProvider"/>
@@ -38,33 +42,66 @@ public static class IServiceProviderExtensions
     {
         var webOptions = services.GetRequiredService<IOptionsMonitor<WebOptions>>();
         var webSettings = webOptions.CurrentValue;
-        var logger = new Logger(
-            name: webSettings.WebServerLoggerName,
-            logLevelGetter: () => webOptions.CurrentValue.WebServerLoggerLevel,
-            logToConsole: true,
-            logToFileSystem: true
-        );
+        var logger = services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Grid.Bot.Web");
 
         if (!webSettings.IsWebServerEnabled)
         {
-            logger.Warning("The grid-bot web server is disabled in settings, not starting web server!");
+            logger.LogWarning("The grid-bot web server is disabled in settings, not starting web server");
 
             return;
         }
 
         var clientSettingsFactory = services.GetRequiredService<IClientSettingsFactory>();
 
-        logger.Information("Starting web server on {0}", webSettings.WebServerBindAddress);
+        logger.LogInformation(
+            "Starting web server; endpoint={endpoint}",
+            webSettings.WebServerBindAddress);
 
         var builder = WebApplication.CreateBuilder([.. args]);
 
         builder.Logging.ClearProviders();
-        builder.Logging.AddProvider(new MicrosoftLoggerProvider(logger));
+        var globalOptions = services.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
+        builder.Logging.Configure(options => options.ActivityTrackingOptions =
+            ActivityTrackingOptions.TraceId
+            | ActivityTrackingOptions.SpanId
+            | ActivityTrackingOptions.ParentId
+            | ActivityTrackingOptions.TraceState);
+
+        if (globalOptions?.DefaultLoggerLogToConsole != false)
+        {
+            builder.Logging.AddJsonConsole(options =>
+            {
+                options.IncludeScopes = true;
+                options.TimestampFormat = "O";
+                options.UseUtcTimestamp = true;
+                options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
+            });
+            var consoleLevel = globalOptions?.DefaultLoggerConsoleLevel
+                ?? globalOptions?.DefaultLoggerLevel
+                ?? LogLevel.Information;
+            builder.Logging.AddFilter<ConsoleLoggerProvider>(
+                (_, level) => level >= consoleLevel);
+        }
+
+        if (globalOptions?.DefaultLoggerLogToFile == true)
+        {
+            builder.Logging.AddProvider(new JsonFileLoggerProvider(
+                globalOptions.DefaultLoggerFileDirectory,
+                globalOptions.DefaultLoggerFileName,
+                globalOptions.DefaultLoggerFileMaxBytes,
+                globalOptions.DefaultLoggerFileRetainedCount,
+                globalOptions.DefaultLoggerFileCompressRotated,
+                globalOptions.DefaultLoggerFileMaxDirectoryBytes));
+            var fileLevel = globalOptions.DefaultLoggerFileLevel ?? globalOptions.DefaultLoggerLevel;
+            builder.Logging.AddFilter<JsonFileLoggerProvider>(
+                (_, level) => level >= fileLevel);
+        }
 
         var avatarOptions = services.GetRequiredService<IOptionsMonitor<AvatarOptions>>();
         var clientSettingsOptions = services.GetRequiredService<IOptionsMonitor<ClientSettingsOptions>>();
 
-        builder.Services.AddSingleton<Logging.ILogger>(logger);
         builder.Services.AddSingleton(clientSettingsFactory);
         builder.Services.AddSingleton(clientSettingsOptions);
         builder.Services.AddSingleton(avatarOptions);
@@ -101,7 +138,9 @@ public static class IServiceProviderExtensions
                     }
                     catch (Exception ex)
                     {
-                        logger.Warning("Failed to load TLS certificate: {0}. Will fall back to HTTP.", ex.Message);
+                        logger.LogWarning(
+                            ex,
+                            "Failed to load TLS certificate; outcome=fallback");
                     }
                 });
             });

@@ -4,7 +4,7 @@ using System;
 using System.Diagnostics;
 using System.Collections.Generic;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 using Commands;
 
 using Core;
@@ -79,7 +79,49 @@ public sealed class GridServerProcess : GridServerInstanceBase
 
     /// <inheritdoc cref="GridServerInstanceBase.Start"/>
     public override bool Start()
-        => _Process.Start(_GridServerSettings.GridServerExecutableName, _FileHelper.GetGridServerPath(), Port,  _GridServerSettings.GridServerMaxThreads, _GridServerSettings.GridServerMaxMemoryInBytes, GetArguments()) && WaitForProcessStart();
+    {
+        var stopwatch = Stopwatch.StartNew();
+        Logger.Information(
+            "Grid server process start started; process={0}, port={1}, version={2}",
+            ProcessName,
+            Port,
+            Version);
+
+        try
+        {
+            var started = _Process.Start(
+                _GridServerSettings.GridServerExecutableName,
+                _FileHelper.GetGridServerPath(),
+                Port,
+                _GridServerSettings.GridServerMaxThreads,
+                _GridServerSettings.GridServerMaxMemoryInBytes,
+                GetArguments());
+
+            if (!started)
+            {
+                Logger.Error(
+                    "Grid server process start failed; process={0}, port={1}, outcome=process_not_started",
+                    ProcessName,
+                    Port);
+                return false;
+            }
+
+            var ready = WaitForProcessStart();
+            Logger.Information(
+                "Grid server process start completed; process={0}, duration_ms={1}, outcome={2}",
+                ProcessName,
+                stopwatch.ElapsedMilliseconds,
+                ready ? "ready" : "not_ready");
+            return ready;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(
+                ex,
+                $"Grid server process start failed; process={ProcessName}, duration_ms={stopwatch.ElapsedMilliseconds}, outcome=exception");
+            throw;
+        }
+    }
 
     private string GetArguments()
     {
@@ -126,7 +168,7 @@ public sealed class GridServerProcess : GridServerInstanceBase
                 ex
             );
 
-            Logger.Error(format);
+            Logger.Error(ex, format);
 
             throw new Exception(format);
         }
@@ -166,9 +208,22 @@ public sealed class GridServerProcess : GridServerInstanceBase
     {
         if (_Disposed) return;
 
-        _Process.Kill();
-        _Process.Dispose();
+        try
+        {
+            _Process.Kill();
+            _Process.Dispose();
+            _Disposed = true;
 
-        _Disposed = true;
+            Logger.Information(
+                "Grid server process disposed; process={0}, outcome=disposed",
+                ProcessName);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(
+                ex,
+                $"Grid server process disposal failed; process={ProcessName}, outcome=exception");
+            throw;
+        }
     }
 }

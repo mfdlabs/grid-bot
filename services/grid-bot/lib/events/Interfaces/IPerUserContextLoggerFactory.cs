@@ -2,7 +2,7 @@ namespace Grid.Bot.Events;
 
 using Discord.WebSocket;
 
-using Logging;
+using System.Collections.Generic;
 
 /// <summary>
 /// Factory for creating loggers for users.
@@ -14,12 +14,12 @@ public interface IPerUserContextLoggerFactory
     /// </summary>
     /// <param name="interaction">The interaction.</param>
     /// <returns>A logger for the specified interaction.</returns>
-    ILogger CreateLogger(SocketInteraction interaction);
+    IReadOnlyDictionary<string, object> CreateContext(SocketInteraction interaction);
 
     /// <summary>
     /// Create a logger for the specified message.
     /// </summary>
     /// <param name="message">The message.</param>
     /// <returns>A logger for the specified message.</returns>
-    ILogger CreateLogger(SocketMessage message);
+    IReadOnlyDictionary<string, object> CreateContext(SocketMessage message);
 }

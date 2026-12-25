@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using VaultSharp;
 using VaultSharp.Core;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Brings a Vault secret in line with the current options structure without overwriting existing values.
@@ -52,6 +52,13 @@ public class VaultSettingsSynchronizer(IVaultClient client, string mount, ILogge
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(localValues);
 
+        _logger.LogInformation(
+            "Vault settings sync started; mount={mount}, path={path}, local_key_count={local_key_count}, dry_run={dry_run}",
+            _mount,
+            path,
+            localValues.Count,
+            dryRun);
+
         IDictionary<string, object> remote;
 
         try
@@ -62,9 +69,23 @@ public class VaultSettingsSynchronizer(IVaultClient client, string mount, ILogge
         }
         catch (VaultApiException ex) when (ex.HttpStatusCode == HttpStatusCode.NotFound)
         {
-            _logger.Information("'{0}/{1}' does not exist, it will be created.", _mount, path);
+            _logger.LogInformation(
+                "Vault settings sync source missing; mount={mount}, path={path}, outcome={outcome}",
+                _mount,
+                path,
+                "create");
 
             remote = new Dictionary<string, object>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Vault settings sync read failed; mount={mount}, path={path}, outcome={outcome}",
+                _mount,
+                path,
+                "failed");
+            throw;
         }
 
         var remoteKeys = new HashSet<string>(remote.Keys, StringComparer.OrdinalIgnoreCase);
@@ -73,22 +94,26 @@ public class VaultSettingsSynchronizer(IVaultClient client, string mount, ILogge
         var toAdd = localValues.Where(pair => !remoteKeys.Contains(pair.Key)).ToList();
         var toRemove = remote.Keys.Where(key => !localKeys.Contains(key)).ToList();
 
-        foreach (var pair in toAdd)
-            _logger.Information("'{0}/{1}': adding '{2}'", _mount, path, pair.Key);
-
-        foreach (var key in toRemove)
-            _logger.Information("'{0}/{1}': removing '{2}'", _mount, path, key);
-
         if (toAdd.Count == 0 && toRemove.Count == 0)
         {
-            _logger.Information("'{0}/{1}' is already up to date.", _mount, path);
+            _logger.LogInformation(
+                "Vault settings sync completed; mount={mount}, path={path}, added=0, removed=0, outcome={outcome}",
+                _mount,
+                path,
+                "unchanged");
 
             return;
         }
 
         if (dryRun)
         {
-            _logger.Information("Dry run, not writing '{0}/{1}'.", _mount, path);
+            _logger.LogInformation(
+                "Vault settings sync completed; mount={mount}, path={path}, added={added}, removed={removed}, outcome={outcome}",
+                _mount,
+                path,
+                toAdd.Count,
+                toRemove.Count,
+                "dry_run");
 
             return;
         }
@@ -100,8 +125,29 @@ public class VaultSettingsSynchronizer(IVaultClient client, string mount, ILogge
         foreach (var pair in toAdd)
             data[pair.Key] = pair.Value;
 
-        await _client.V1.Secrets.KeyValue.V2.WriteSecretAsync(mountPoint: _mount, path: path, data: data).ConfigureAwait(false);
+        try
+        {
+            await _client.V1.Secrets.KeyValue.V2.WriteSecretAsync(mountPoint: _mount, path: path, data: data).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Vault settings sync write failed; mount={mount}, path={path}, added={added}, removed={removed}, outcome={outcome}",
+                _mount,
+                path,
+                toAdd.Count,
+                toRemove.Count,
+                "failed");
+            throw;
+        }
 
-        _logger.Information("Wrote '{0}/{1}': {2} added, {3} removed.", _mount, path, toAdd.Count, toRemove.Count);
+        _logger.LogInformation(
+            "Vault settings sync completed; mount={mount}, path={path}, added={added}, removed={removed}, outcome={outcome}",
+            _mount,
+            path,
+            toAdd.Count,
+            toRemove.Count,
+            "written");
     }
 }

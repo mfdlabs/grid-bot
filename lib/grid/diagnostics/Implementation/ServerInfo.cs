@@ -10,7 +10,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.SystemInformation;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Model for server info.
@@ -77,7 +77,7 @@ public class ServerInfo : IServerInfo
         }
         catch (Exception ex)
         {
-            logger?.Error(ex);
+            logger?.LogError(ex, "Failed to read kernel version.");
 
             return null;
         }
@@ -138,7 +138,7 @@ public class ServerInfo : IServerInfo
         }
         catch (Exception ex)
         {
-            logger?.Error(ex);
+            logger?.LogError(ex, "Failed to read physical memory.");
 
             return 0;
         }
@@ -161,7 +161,7 @@ public class ServerInfo : IServerInfo
         }
         catch (Exception ex)
         {
-            logger?.Error(ex);
+            logger?.LogError(ex, "Failed to read Linux physical memory.");
 
             return 0;
         }
@@ -189,7 +189,7 @@ public class ServerInfo : IServerInfo
         {
             if (!PInvoke.GetLogicalProcessorInformationEx(LOGICAL_PROCESSOR_RELATIONSHIP.RelationAll, buffer, ref bufferLength))
             {
-                logger?.Error("Error calling to Kernel32::GetSystemTimes: {0}", (WIN32_ERROR)Marshal.GetLastWin32Error());
+                logger?.LogError("Error calling to Kernel32::GetSystemTimes: {error}", (WIN32_ERROR)Marshal.GetLastWin32Error());
 
                 return 0;
             }
@@ -218,7 +218,7 @@ public class ServerInfo : IServerInfo
         }
         catch (Exception ex)
         {
-            logger?.Error(ex);
+            logger?.LogError(ex, "Failed to read Windows physical core count.");
             return 0;
         }
         finally
@@ -236,7 +236,7 @@ public class ServerInfo : IServerInfo
             var currentLine = cpuInfo.FirstOrDefault(line => line.StartsWith("cpu cores"));
             if (currentLine == null)
             {
-                logger?.Error("Unable to find cpu cores line(s) in /proc/cpuinfo");
+                logger?.LogError("Unable to find cpu cores line(s) in /proc/cpuinfo");
                 return 0;
             }
 
@@ -245,14 +245,14 @@ public class ServerInfo : IServerInfo
 
             if (info.Length != 2)
             {
-                logger?.Error("Unable to parse 'cpu cores' line: {0}", currentLine);
+                logger?.LogError("Unable to parse 'cpu cores' line: {line}", currentLine);
                 return 0;
             }
 
             var firstInfo = info[1];
             if (!int.TryParse(firstInfo, out int num))
             {
-                logger?.Error("Unable to parse 'cpu cores' value: {0}", firstInfo);
+                logger?.LogError("Unable to parse 'cpu cores' value: {value}", firstInfo);
                 return 0;
             }
 
@@ -262,7 +262,7 @@ public class ServerInfo : IServerInfo
         }
         catch (Exception ex)
         {
-            logger?.Error(ex);
+            logger?.LogError(ex, "Failed to read Linux physical core count.");
             return 0;
         }
     }

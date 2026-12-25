@@ -13,12 +13,11 @@ using Discord.WebSocket;
 using Discord.Commands;
 using Discord.Interactions;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Prometheus;
 using Grid.Bot.Metrics;
-
-using Logging;
 
 using Utility;
 
@@ -36,7 +35,7 @@ public class OnLogMessage
     private readonly IBacktraceUtility _backtraceUtility;
 #endif
 
-    private readonly Logger _logger;
+    private readonly ILogger<OnLogMessage> _logger;
 
     private readonly Counter _totalLogMessages = GridBotMetrics.DiscordLogs.Messages;
     private readonly Counter _totalSerializerErrors = GridBotMetrics.DiscordLogs.SerializerErrors;
@@ -58,6 +57,7 @@ public class OnLogMessage
     /// Construct a new instance of <see cref="OnLogMessage"/>.
     /// </summary>
     /// <param name="options">The <see cref="DiscordOptions"/>.</param>
+    /// <param name="logger">The <see cref="ILogger{TCategoryName}"/>.</param>
     /// <param name="discordWebhookAlertManager">The <see cref="IDiscordWebhookAlertManager"/>.</param>
     /// <param name="backtraceUtility">The <see cref="IBacktraceUtility"/>.</param>
     /// <exception cref="ArgumentNullException">
@@ -65,28 +65,28 @@ public class OnLogMessage
     /// - <paramref name="discordWebhookAlertManager"/> cannot be null.
     /// - <paramref name="backtraceUtility"/> cannot be null.
     /// </exception>
-    public OnLogMessage(IOptionsMonitor<DiscordOptions> options, IDiscordWebhookAlertManager discordWebhookAlertManager, IBacktraceUtility backtraceUtility)
+    public OnLogMessage(IOptionsMonitor<DiscordOptions> options, ILogger<OnLogMessage> logger, IDiscordWebhookAlertManager discordWebhookAlertManager, IBacktraceUtility backtraceUtility)
 #else
     /// <summary>
     /// Construct a new instance of <see cref="OnLogMessage"/>.
     /// </summary>
     /// <param name="options">The <see cref="DiscordOptions"/>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="options"/> cannot be null.</exception>
-    public OnLogMessage(IOptionsMonitor<DiscordOptions> options)
+    /// <param name="logger">The <see cref="ILogger{TCategoryName}"/>.</param>
+    /// <exception cref="ArgumentNullException">
+    /// - <paramref name="options"/> cannot be null.
+    /// - <paramref name="logger"/> cannot be null.
+    /// </exception>
+    public OnLogMessage(IOptionsMonitor<DiscordOptions> options, ILogger<OnLogMessage> logger)
 #endif
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
 #if DEBUG || DEBUG_LOGGING_IN_PROD
         _discordWebhookAlertManager = discordWebhookAlertManager ?? throw new ArgumentNullException(nameof(discordWebhookAlertManager));
         _backtraceUtility = backtraceUtility ?? throw new ArgumentNullException(nameof(backtraceUtility));
 #endif
 
-        _logger = new Logger(
-            name: _settings.DiscordLoggerName,
-            logLevelGetter: () => _settings.DiscordLoggerLogLevel,
-            logToConsole: _settings.DiscordLoggerLogToConsole
-        );
     }
 
     /// <summary>
@@ -123,10 +123,10 @@ public class OnLogMessage
                 _totalSerializerErrors.Inc();
 
                 // Debug log the serializer error, in case we need to see it.
-                _logger.Debug(
-                    "Serializer Error, Source = {0}, Exception = {1}",
-                    message.Source,
-                    message.Exception.ToString()
+                _logger.LogDebug(
+                    message.Exception,
+                    "Discord serializer error; source={source}",
+                    message.Source
                 );
 
                 return Task.CompletedTask;
@@ -135,11 +135,11 @@ public class OnLogMessage
             if (message.Exception is InteractionException or CommandException) // Handled by the command handler.
                 return Task.CompletedTask;
 
-            _logger.Error(
-                "Source = {0}, Message = {1}, Exception = {2}",
+            _logger.LogError(
+                message.Exception,
+                "Discord log message exception; source={source}, message={message}",
                 message.Source,
-                message.Message,
-                message.Exception.ToString()
+                message.Message
             );
 
             _backtraceUtility.UploadException(message.Exception);
@@ -168,22 +168,22 @@ public class OnLogMessage
         switch (message)
         {
             case { Severity: LogSeverity.Warning }:
-                _logger.Warning("{0}: {1}", message.Source, message.Message);
+                _logger.LogWarning("Discord internal warning; source={source}, message={message}", message.Source, message.Message);
                 break;
             case { Severity: LogSeverity.Debug }:
-                _logger.Debug("{0}: {1}", message.Source, message.Message);
+                _logger.LogDebug("Discord internal debug; source={source}, message={message}", message.Source, message.Message);
                 break;
             case { Severity: LogSeverity.Info }:
                 if (_messagesToBeConsideredDebug.Any(m => m.Equals(message.Message, StringComparison.Ordinal)))
-                    _logger.Debug("{0}: {1}", message.Source, message.Message);
+                    _logger.LogDebug("Discord internal debug; source={source}, message={message}", message.Source, message.Message);
                 else
-                    _logger.Information("{0}: {1}", message.Source, message.Message);
+                    _logger.LogInformation("Discord internal info; source={source}, message={message}", message.Source, message.Message);
                 break;
             case { Severity: LogSeverity.Verbose }:
-                _logger.Debug("{0}: {1}", message.Source, message.Message);
+                _logger.LogDebug("Discord internal verbose; source={source}, message={message}", message.Source, message.Message);
                 break;
             case { Severity: LogSeverity.Error | LogSeverity.Critical }:
-                _logger.Error("{0}: {1}", message.Source, message.Message);
+                _logger.LogError("Discord internal error; source={source}, message={message}", message.Source, message.Message);
                 break;
             default:
                 throw new ArgumentOutOfRangeException();

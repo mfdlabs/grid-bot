@@ -11,6 +11,8 @@ using Prometheus;
 using Grid.Bot.Metrics;
 
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
+using Grid.Bot.Observability;
 
 using Discord;
 using Discord.WebSocket;
@@ -29,23 +31,29 @@ using V1;
 /// <param name="maintenanceOptions">The <see cref="MaintenanceOptions"/> instance.</param>
 /// <param name="discordOptions">The <see cref="DiscordOptions"/> instance.</param>
 /// <param name="settingsWriter">The <see cref="ISettingsWriter"/> instance.</param>
+/// <param name="logger">The structured logger.</param>
 /// <exception cref="ArgumentNullException">
 /// - <paramref name="client"/> cannot be null.
 /// - <paramref name="maintenanceOptions"/> cannot be null.
 /// - <paramref name="discordOptions"/> cannot be null.
 /// - <paramref name="settingsWriter"/> cannot be null.
+/// - <paramref name="logger"/> cannot be null.
 /// </exception>
 public class GridBotGrpcServer(
     DiscordShardedClient client, 
     IOptionsMonitor<MaintenanceOptions> maintenanceOptions,
     IOptionsMonitor<DiscordOptions> discordOptions,
-    ISettingsWriter settingsWriter
+    ISettingsWriter settingsWriter,
+    ILogger<GridBotGrpcServer> logger
 ) : GridBotAPI.GridBotAPIBase
 {
+
+
     private readonly DiscordShardedClient _client = client ?? throw new ArgumentNullException(nameof(client));
     private readonly IOptionsMonitor<MaintenanceOptions> _maintenanceOptions = maintenanceOptions ?? throw new ArgumentNullException(nameof(maintenanceOptions));
     private readonly ISettingsWriter _settingsWriter = settingsWriter ?? throw new ArgumentNullException(nameof(settingsWriter));
     private readonly IOptionsMonitor<DiscordOptions> _discordOptions = discordOptions ?? throw new ArgumentNullException(nameof(discordOptions));
+    private readonly ILogger<GridBotGrpcServer> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
 
@@ -62,22 +70,28 @@ public class GridBotGrpcServer(
     public override Task<CheckHealthResponse> CheckHealth(Empty request, ServerCallContext context)
     {
         _grpcServerRequestCounter.Inc();
+        LogRequestStarted(_logger, "CheckHealth", context?.Peer);
 
         var response = new CheckHealthResponse();
 
         if (_client.LoginState == LoginState.LoggedOut || _client.LoginState == LoginState.LoggingOut || _client.LoginState == LoginState.LoggingIn)
+        {
+            LogRequestCompleted(_logger, "CheckHealth", context?.Peer, "unavailable");
             return Task.FromResult(response);
+        }
 
         try
         {
             response.Status = _client.Status.ToString();
             response.Latency = _client.Latency;
             response.Shards.AddRange(_client.Shards.Select(x => x.ShardId.ToString()).ToList());
+            LogRequestCompleted(_logger, "CheckHealth", context?.Peer, "success");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             response.Status = "error";
             response.Latency = 0;
+            LogRequestFailed(_logger, "CheckHealth", context?.Peer, ex);
         }
 
         return Task.FromResult(response);
@@ -87,29 +101,75 @@ public class GridBotGrpcServer(
     public override async Task<Empty> SetStatus(SetStatusRequest request, ServerCallContext context)
     {
         _grpcServerSetStatusRequestCounter.Inc();
+        LogRequestStarted(_logger, "SetStatus", context?.Peer);
 
-        var values = new Dictionary<string, string>
+        try
         {
-            [nameof(MaintenanceOptions.MaintenanceEnabled)] = request.MaintenanceEnabled ? "true" : "false"
-        };
+            var values = new Dictionary<string, string>
+            {
+                [nameof(MaintenanceOptions.MaintenanceEnabled)] = request.MaintenanceEnabled ? "true" : "false"
+            };
 
-        if (!string.IsNullOrEmpty(request.MaintenanceMessage) && !_maintenanceSettings.MaintenanceStatus.Equals(request.MaintenanceMessage, StringComparison.InvariantCulture))
-            values[nameof(MaintenanceOptions.MaintenanceStatus)] = request.MaintenanceMessage;
+            if (!string.IsNullOrEmpty(request.MaintenanceMessage) && !_maintenanceSettings.MaintenanceStatus.Equals(request.MaintenanceMessage, StringComparison.InvariantCulture))
+                values[nameof(MaintenanceOptions.MaintenanceStatus)] = request.MaintenanceMessage;
 
-        await _settingsWriter.SetAsync(MaintenanceOptions.SectionName, values);
+            await _settingsWriter.SetAsync(MaintenanceOptions.SectionName, values);
 
-        if (_maintenanceSettings.MaintenanceEnabled)
-        {
-            _client.SetStatusAsync(UserStatus.DoNotDisturb);
-            _client.SetGameAsync(GetStatusText(_maintenanceSettings.MaintenanceStatus));
+            if (_maintenanceSettings.MaintenanceEnabled)
+            {
+                _client.SetStatusAsync(UserStatus.DoNotDisturb);
+                _client.SetGameAsync(GetStatusText(_maintenanceSettings.MaintenanceStatus));
+            }
+            else
+            {
+                _client.SetStatusAsync(_discordSettings.BotStatus);
+                if (!string.IsNullOrEmpty(_discordSettings.BotStatusMessage))
+                    _client.SetGameAsync(_discordSettings.BotStatusMessage);
+            }
+
+            LogRequestCompleted(_logger, "SetStatus", context?.Peer, "success");
+            return new Empty();
         }
-        else
+        catch (Exception ex)
         {
-            _client.SetStatusAsync(_discordSettings.BotStatus);
-            if (!string.IsNullOrEmpty(_discordSettings.BotStatusMessage))
-                _client.SetGameAsync(_discordSettings.BotStatusMessage);
+            LogRequestFailed(_logger, "SetStatus", context?.Peer, ex);
+            throw;
         }
-
-        return new Empty();
     }
+
+    internal static void LogRequestStarted(
+        ILogger<GridBotGrpcServer> logger,
+        string method,
+        string peer)
+        => logger.LogInformation(
+            LogEventCatalog.GrpcRequest(method, "Started"),
+            "gRPC request started for {grpc_method}; peer: {peer}; outcome: {outcome}",
+            method,
+            peer ?? "unknown",
+            "started");
+
+    internal static void LogRequestCompleted(
+        ILogger<GridBotGrpcServer> logger,
+        string method,
+        string peer,
+        string outcome)
+        => logger.LogInformation(
+            LogEventCatalog.GrpcRequest(method, "Completed"),
+            "gRPC request completed for {grpc_method}; peer: {peer}; outcome: {outcome}",
+            method,
+            peer ?? "unknown",
+            outcome);
+
+    internal static void LogRequestFailed(
+        ILogger<GridBotGrpcServer> logger,
+        string method,
+        string peer,
+        Exception exception)
+        => logger.LogError(
+            LogEventCatalog.GrpcRequest(method, "Failed"),
+            exception,
+            "gRPC request failed for {grpc_method}; peer: {peer}; outcome: {outcome}",
+            method,
+            peer ?? "unknown",
+            "failure");
 }

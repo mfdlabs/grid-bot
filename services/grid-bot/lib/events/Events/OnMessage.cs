@@ -16,6 +16,7 @@ using Discord;
 using Discord.Commands;
 using Discord.WebSocket;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Prometheus;
@@ -37,6 +38,7 @@ using Utility;
 /// <param name="commandService">The <see cref="CommandService"/>.</param>
 /// <param name="discordClient">The <see cref="DiscordShardedClient"/>.</param>
 /// <param name="services">The <see cref="IServiceProvider"/>.</param>
+/// <param name="logger">The <see cref="ILogger{TCategoryName}"/>.</param>
 /// <exception cref="ArgumentNullException">
 /// - <paramref name="commandsOptions"/> cannot be null.
 /// - <paramref name="maintenanceOptions"/> cannot be null.
@@ -45,6 +47,7 @@ using Utility;
 /// - <paramref name="commandService"/> cannot be null.
 /// - <paramref name="discordClient"/> cannot be null.
 /// - <paramref name="services"/> cannot be null.
+/// - <paramref name="logger"/> cannot be null.
 /// </exception>
 public partial class OnMessage(
     IOptionsMonitor<CommandsOptions> commandsOptions,
@@ -53,7 +56,8 @@ public partial class OnMessage(
     IPerUserContextLoggerFactory loggerFactory,
     CommandService commandService,
     DiscordShardedClient discordClient,
-    IServiceProvider services
+    IServiceProvider services,
+    ILogger<OnMessage> logger
 )
 {
     // language=regex
@@ -75,6 +79,7 @@ public partial class OnMessage(
     private readonly CommandService _commandService = commandService ?? throw new ArgumentNullException(nameof(commandService));
     private readonly DiscordShardedClient _discordClient = discordClient ?? throw new ArgumentNullException(nameof(discordClient));
     private readonly IServiceProvider _services = services ?? throw new ArgumentNullException(nameof(services));
+    private readonly ILogger<OnMessage> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     private readonly HashSet<string> _commandAliases = []; // Used to filter out commands that are not meant for the bot.
 
@@ -141,7 +146,9 @@ public partial class OnMessage(
         if (!GetAllowedCommandRegex().IsMatch(commandName)) return;
         if (!_commandAliases.Contains(commandName.ToLowerInvariant())) return;
 
-        using var logger = _loggerFactory.CreateLogger(message);
+        using var loggerScope = _logger.BeginScope(_loggerFactory.CreateContext(message));
+        var commandStopwatch = Stopwatch.StartNew();
+        var guildId = GetGuildId(message);
 
         var userIsAdmin = _adminUtility.UserIsAdmin(message.Author);
         var userIsPrivilaged = _adminUtility.UserIsPrivilaged(message.Author);
@@ -170,10 +177,17 @@ public partial class OnMessage(
                 GridBotMetrics.Requests.Rejected.WithLabels(MetricLabelValues.Source.Message, MetricLabelValues.RejectionReason.Maintenance).Inc();
                 GridBotMetrics.Commands.Executions.WithLabels(metricCommandName, MetricOutcomes.Rejected).Inc();
 
-                logger.Warning(
-                    "User tried to use the command '{0}', but maintenance is enabled.",
-                    commandName
-                );
+                _logger.LogWarning(
+                    "User tried to use the command {command_name}, but maintenance is enabled",
+                    commandName);
+                LogRejected(
+                    _logger,
+                    commandName,
+                    MetricLabelValues.RejectionReason.Maintenance,
+                    message.Author.Id,
+                    message.Channel.Id,
+                    guildId,
+                    commandStopwatch.ElapsedMilliseconds);
 
                 var failureMessage = _maintenanceSettings.MaintenanceStatus;
 
@@ -198,7 +212,15 @@ public partial class OnMessage(
             GridBotMetrics.Requests.Rejected.WithLabels(MetricLabelValues.Source.Message, MetricLabelValues.RejectionReason.Blacklisted).Inc();
             GridBotMetrics.Commands.Executions.WithLabels(metricCommandName, MetricOutcomes.Rejected).Inc();
 
-            logger.Warning("Blacklisted user tried to use the bot.");
+            _logger.LogWarning("Blacklisted user tried to use the bot.");
+            LogRejected(
+                _logger,
+                commandName,
+                MetricLabelValues.RejectionReason.Blacklisted,
+                message.Author.Id,
+                message.Channel.Id,
+                guildId,
+                commandStopwatch.ElapsedMilliseconds);
 
             try
             {
@@ -210,7 +232,7 @@ public partial class OnMessage(
             }
             catch (Exception ex)
             {
-                logger.Error("Failed to send blacklisted user a DM because: {0}", ex);
+                _logger.LogError(ex, "Failed to send blacklisted user a DM");
             }
 
             return;
@@ -219,10 +241,29 @@ public partial class OnMessage(
         if (message.Content.Contains("@everyone", StringComparison.CurrentCultureIgnoreCase) ||
             message.Content.Contains("@here", StringComparison.CurrentCultureIgnoreCase) &&
             !userIsAdmin)
+        {
+            LogRejected(
+                _logger,
+                commandName,
+                "mention",
+                message.Author.Id,
+                message.Channel.Id,
+                guildId,
+                commandStopwatch.ElapsedMilliseconds);
             return;
+        }
 
         if (!_commandsSettings.EnableTextCommands)
         {
+            LogRejected(
+                _logger,
+                commandName,
+                "text_commands_disabled",
+                message.Author.Id,
+                message.Channel.Id,
+                guildId,
+                commandStopwatch.ElapsedMilliseconds);
+
             if (!_commandsSettings.ShouldWarnWhenCommandsAreDisabled)
                 return;
 
@@ -240,6 +281,7 @@ public partial class OnMessage(
 
             var stopwatch = Stopwatch.StartNew();
             var outcome = MetricOutcomes.Exception;
+            Exception failureException = null;
 
             using var activity = GridBotTelemetry.Source.StartActivity(GridBotTelemetry.Spans.Command);
             if (activity is not null)
@@ -265,13 +307,15 @@ public partial class OnMessage(
 
                 outcome = OutcomeClassifier.FromCommandResult(result);
             }
-            catch (TimeoutException)
+            catch (TimeoutException timeoutException)
             {
                 outcome = MetricOutcomes.Timeout;
+                failureException = timeoutException;
 
-                using var timeoutLogger = _loggerFactory.CreateLogger(message);
-
-                timeoutLogger.Warning("Command '{0}' exceeded the execution timeout of {1} and was abandoned.", metricCommandName, _commandsSettings.CommandExecutionTimeout);
+                _logger.LogWarning(
+                    "Command '{command_name}' exceeded the execution timeout of {timeout} and was abandoned",
+                    metricCommandName,
+                    _commandsSettings.CommandExecutionTimeout);
 
                 try
                 {
@@ -279,8 +323,13 @@ public partial class OnMessage(
                 }
                 catch (Exception ex)
                 {
-                    timeoutLogger.Error("Failed to notify the user of the command timeout because: {0}", ex);
+                    _logger.LogError(ex, "Failed to notify the user of the command timeout");
                 }
+            }
+            catch (Exception ex)
+            {
+                failureException = ex;
+                throw;
             }
             finally
             {
@@ -290,7 +339,89 @@ public partial class OnMessage(
                 GridBotMetrics.Commands.Duration
                     .WithLabels(metricCommandName, outcome)
                     .Observe(stopwatch.Elapsed.TotalSeconds);
+
+                if (outcome is MetricOutcomes.Exception or MetricOutcomes.Timeout)
+                {
+                    LogFailure(
+                        _logger,
+                        metricCommandName,
+                        outcome,
+                        message.Author.Id,
+                        message.Channel.Id,
+                        guildId,
+                        stopwatch.ElapsedMilliseconds,
+                        failureException);
+                }
+                else
+                {
+                    LogCompletion(
+                        _logger,
+                        metricCommandName,
+                        outcome,
+                        message.Author.Id,
+                        message.Channel.Id,
+                        guildId,
+                        stopwatch.ElapsedMilliseconds);
+                }
             }
         });
     }
+
+    internal static void LogRejected(
+        ILogger logger,
+        string commandName,
+        string rejectionReason,
+        ulong userId,
+        ulong channelId,
+        string guildId,
+        long durationMs)
+        => logger.LogWarning(
+            Grid.Bot.Observability.LogEventCatalog.MessageCommandRejected,
+            "Text command rejected {command_name} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms} {rejection_reason}",
+            commandName,
+            MetricOutcomes.Rejected,
+            userId,
+            channelId,
+            guildId,
+            durationMs,
+            rejectionReason);
+
+    internal static void LogFailure(
+        ILogger logger,
+        string commandName,
+        string outcome,
+        ulong userId,
+        ulong channelId,
+        string guildId,
+        long durationMs,
+        Exception exception = null)
+        => logger.Log(
+            LogLevel.Error,
+            Grid.Bot.Observability.LogEventCatalog.MessageCommandFailed,
+            exception,
+            "Text command failed {command_name} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
+            commandName,
+            outcome,
+            userId,
+            channelId,
+            guildId,
+            durationMs);
+
+    internal static void LogCompletion(
+        ILogger logger,
+        string commandName,
+        string outcome,
+        ulong userId,
+        ulong channelId,
+        string guildId,
+        long durationMs)
+        => logger.LogInformation(
+            Grid.Bot.Observability.LogEventCatalog.MessageCommandCompleted,
+            "Text command completed {command_name} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
+            commandName,
+            outcome,
+            userId,
+            channelId,
+            guildId,
+            durationMs);
 }

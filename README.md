@@ -17,7 +17,7 @@ This is a monorepo containing the bot itself, a companion recovery daemon, and t
 | `services/recovery` | `grid-bot-recovery`, a decentralized sidecar daemon that periodically health-checks the bot over RPC and can restart/report on it independently of the main deployment. |
 | `lib/clients` | HTTP clients for talking to Roblox APIs. |
 | `lib/grid` | Talks to Grid Servers, both at the SOAP/HTTP level and at the process level (native processes on Windows, containers on Linux). |
-| `lib/networking`, `lib/logging`, `lib/threading`, `lib/text`, `lib/random`, `lib/file-system` | General-purpose infrastructure libraries shared across the above. |
+| `lib/networking`, `lib/threading`, `lib/text`, `lib/random`, `lib/file-system` | General-purpose infrastructure libraries shared across the above. |
 | `docs/` | The [MkDocs](https://www.mkdocs.org/)-based documentation site (`mkdocs.yml`), including legal/ToS pages. |
 | `.github/workflows/` | The component-based CI/CD pipeline (`build.yml`, `deploy.yml`, `docs.yml`), see [DevOps](#devops) below. |
 

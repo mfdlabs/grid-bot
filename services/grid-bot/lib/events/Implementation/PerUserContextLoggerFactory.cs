@@ -1,10 +1,9 @@
 namespace Grid.Bot.Events;
 
 using System;
+using System.Collections.Generic;
 
 using Discord.WebSocket;
-
-using Logging;
 
 using Extensions;
 
@@ -14,50 +13,41 @@ using Extensions;
 /// <param name="discordClient">The <see cref="DiscordShardedClient"/>.</param>
 /// <exception cref="ArgumentNullException"><paramref name="discordClient"/> cannot be null.</exception>
 /// <seealso cref="IPerUserContextLoggerFactory"/>
-/// <seealso cref="ILogger"/>
 public class PerUserContextLoggerFactory(DiscordShardedClient discordClient) : IPerUserContextLoggerFactory
 {
     private readonly DiscordShardedClient _discordClient = discordClient ?? throw new ArgumentNullException(nameof(discordClient));
 
-    /// <inheritdoc cref="IPerUserContextLoggerFactory.CreateLogger(SocketInteraction)"/>
-    public ILogger CreateLogger(SocketInteraction interaction)
+    /// <inheritdoc cref="IPerUserContextLoggerFactory.CreateContext(SocketInteraction)"/>
+    public IReadOnlyDictionary<string, object> CreateContext(SocketInteraction interaction)
     {
-        var name = interaction.User.Username;
-        var logger = new Logger(
-            name: interaction.User.Id.ToString(),
-            logLevelGetter: () => LogLevel.Debug,
-            logToFileSystem: false
-        );
-
-        logger.CustomLogPrefixes.Add(() => interaction.GetChannelAsString());
-        logger.CustomLogPrefixes.Add(() => interaction.User.ToString());
-
         var guild = interaction.GetGuildAsync(_discordClient).GetAwaiter().GetResult();
 
-        // Add guild id if the interaction is from a guild.
-        if (guild is not null)
-            logger.CustomLogPrefixes.Add(() => guild.ToString());
-
-        return logger;
+        return new Dictionary<string, object>
+        {
+            ["discord_user_id"] = interaction.User.Id,
+            ["discord_username"] = interaction.User.Username,
+            ["discord_user"] = interaction.User.ToString(),
+            ["discord_channel_id"] = interaction.Channel?.Id ?? 0,
+            ["discord_channel"] = interaction.GetChannelAsString(),
+            ["discord_guild_id"] = guild?.Id ?? 0,
+            ["discord_guild"] = guild?.ToString() ?? "direct_message"
+        };
     }
 
-    /// <inheritdoc cref="IPerUserContextLoggerFactory.CreateLogger(SocketMessage)"/>
-    public ILogger CreateLogger(SocketMessage message)
+    /// <inheritdoc cref="IPerUserContextLoggerFactory.CreateContext(SocketMessage)"/>
+    public IReadOnlyDictionary<string, object> CreateContext(SocketMessage message)
     {
-        var name = message.Author.Username;
-        var logger = new Logger(
-            name: message.Author.Id.ToString(),
-            logLevelGetter: () => LogLevel.Debug,
-            logToFileSystem: false
-        );
+        var guild = (message.Channel as SocketGuildChannel)?.Guild;
 
-        logger.CustomLogPrefixes.Add(() => message.Channel.ToString());
-        logger.CustomLogPrefixes.Add(() => message.Author.ToString());
-
-        // Add guild id if the message is from a guild.
-        if (message.Channel is SocketGuildChannel guildChannel)
-            logger.CustomLogPrefixes.Add(() => guildChannel.Guild.ToString());
-
-        return logger;
+        return new Dictionary<string, object>
+        {
+            ["discord_user_id"] = message.Author.Id,
+            ["discord_username"] = message.Author.Username,
+            ["discord_user"] = message.Author.ToString(),
+            ["discord_channel_id"] = message.Channel.Id,
+            ["discord_channel"] = message.Channel.ToString(),
+            ["discord_guild_id"] = guild?.Id ?? 0,
+            ["discord_guild"] = guild?.ToString() ?? "direct_message"
+        };
     }
 }

@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\logging\logging\Logging.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="7.0.0" />
     <ProjectReference Include="..\..\clients\client-settings-client\ClientSettings.Client.csproj" />
     
     <ProjectReference Include="..\client\Grid.Client.csproj" />

@@ -15,7 +15,7 @@ using Microsoft.Extensions.Options;
 using Prometheus;
 using Grid.Bot.Metrics;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 using Utility;
 using Commands;
@@ -27,7 +27,7 @@ using Extensions;
 /// <remarks>
 /// Construct a new instance of <see cref="OnCommandExecuted"/>.
 /// </remarks>
-/// <param name="logger">The <see cref="ILogger"/>.</param>
+/// <param name="logger">The <see cref="ILogger{TCategoryName}"/>.</param>
 /// <param name="backtraceUtility">The <see cref="BacktraceUtility"/>.</param>
 /// <param name="discordRolesOptions">The <see cref="DiscordRolesOptions"/>.</param>
 /// <exception cref="ArgumentNullException">
@@ -36,7 +36,7 @@ using Extensions;
 /// - <paramref name="discordRolesOptions"/> cannot be null.
 /// </exception>
 public class OnCommandExecuted(
-    ILogger logger,
+    ILogger<OnCommandExecuted> logger,
     IBacktraceUtility backtraceUtility,
     IOptionsMonitor<DiscordRolesOptions> discordRolesOptions
 )
@@ -47,7 +47,7 @@ public class OnCommandExecuted(
 
     private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
 
-    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<OnCommandExecuted> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IBacktraceUtility _backtraceUtility = backtraceUtility ?? throw new ArgumentNullException(nameof(backtraceUtility));
 
     /// <summary>
@@ -60,6 +60,19 @@ public class OnCommandExecuted(
     {
         if (context.Message is not SocketUserMessage message)
             return;
+
+        var commandName = command.IsSpecified ? command.Value.Name : "unknown";
+        var outcome = OutcomeClassifier.FromCommandResult(result);
+        var resultName = result.Error?.ToString() ?? "success";
+        LogCompletion(
+            _logger,
+            result.IsSuccess ? LogLevel.Information : LogLevel.Warning,
+            commandName,
+            resultName,
+            outcome,
+            message.Author.Id,
+            message.Channel.Id,
+            context.Guild?.Id);
 
         if (!result.IsSuccess)
         {
@@ -81,7 +94,10 @@ public class OnCommandExecuted(
             // Check if it is a Missing Permissions exception from Discord.
             if (ex is Discord.Net.HttpException httpException)
             {
-                _logger.Warning("Got a discord HTTP exception ({0}), when executing command '{1}'", httpException.Message, command.ToString());
+                _logger.LogWarning(
+                    httpException,
+                    "Got a discord HTTP exception when executing command {command_name}",
+                    commandName);
 
                 return;
             }
@@ -94,7 +110,7 @@ public class OnCommandExecuted(
             switch (ex)
             {
                 case ApplicationException _:
-                    _logger.Warning("Application threw an exception {0}", ex.ToString());
+                    _logger.LogWarning(ex, "Application threw an exception while executing command {command_name}", commandName);
 
                     await message.ReplyAsync(
                         text: ex.Message
@@ -103,7 +119,10 @@ public class OnCommandExecuted(
                     return;
             }
 
-            _logger.Error("[EID-{0}] An unexpected error occurred: {1}", exceptionId.ToString(), ex.ToString());
+            _logger.LogError(
+                ex,
+                "[EID-{exception_id}] An unexpected error occurred",
+                exceptionId);
 
 #if DEBUG
             var detail = ex.ToString();
@@ -134,4 +153,25 @@ public class OnCommandExecuted(
 #endif
         }
     }
+
+    internal static void LogCompletion(
+        ILogger logger,
+        LogLevel level,
+        string commandName,
+        string result,
+        string outcome,
+        ulong userId,
+        ulong channelId,
+        ulong? guildId)
+        => logger.Log(
+            level,
+            Grid.Bot.Observability.LogEventCatalog.CommandExecuted,
+            "Command executed {command_name} {command_type} {result} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id}",
+            commandName,
+            "text",
+            result,
+            outcome,
+            userId,
+            channelId,
+            guildId);
 }

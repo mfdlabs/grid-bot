@@ -6,7 +6,7 @@ using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// The base Docker operation.
@@ -60,50 +60,48 @@ internal abstract class DockerOperationBase<TInput, TOutput>
     /// <returns>The output.</returns>
     public async Task<TOutput> ExecuteAsync(TInput input)
     {
+        var stopwatch = Stopwatch.StartNew();
+
         try
         {
             var (success, output) = await DoExecuteAsync(input).ConfigureAwait(false);
 
             if (success)
             {
-                LogSuccess(input, output);
+                LogSuccess(stopwatch);
                 return output;
             }
+
+            Logger.Warning(
+                "Docker operation completed; operation={0}, duration_ms={1}, outcome=unsuccessful",
+                _OperationName,
+                stopwatch.ElapsedMilliseconds);
         }
         catch (Exception ex)
         {
-            Logger.Error("{0} - ExecuteAsync. FAILED: {1}", _OperationName, ex);
+            Logger.Error(
+                ex,
+                $"Docker operation failed; operation={_OperationName}, duration_ms={stopwatch.ElapsedMilliseconds}, error_type={ex.GetType().Name}, outcome=exception");
         }
 
         return default;
     }
 
-    private void LogSuccess(TInput input, TOutput output)
+    private void LogSuccess(Stopwatch stopwatch)
     {
-        var format = $"{_OperationName} - ExecuteAsync. SUCCESS.";
-
         if (_LogLevel == LogLevel.Debug)
         {
             Logger.Debug(
-                format,
-                new
-                {
-                    input,
-                    output
-                }
-            );
-
+                "Docker operation completed; operation={0}, duration_ms={1}, outcome=success",
+                _OperationName,
+                stopwatch.ElapsedMilliseconds);
             return;
         }
 
         Logger.Information(
-            format,
-            new
-            {
-                input,
-                output
-            }
-        );
+            "Docker operation completed; operation={0}, duration_ms={1}, outcome=success",
+            _OperationName,
+            stopwatch.ElapsedMilliseconds);
     }
 
 }
