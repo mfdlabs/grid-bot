@@ -5,3 +5,5 @@ Rule ID | Category | Severity | Notes
 GRID001 | Style | Warning | Order using directives by length within groups.
 GRID002 | Style | Warning | Place using aliases after regular using directives.
 GRID004 | Style | Warning | Place identifiable types in their appropriate folders.
+GRID005 | Style | Warning | Place each top-level type in its own file.
+GRID006 | Style | Warning | Match filenames to their types and partial implementations.

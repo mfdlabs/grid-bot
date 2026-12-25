@@ -454,7 +454,7 @@ For C# additions and edits, follow these conventions in addition to the reposito
 - Subfolders are allowed within these folders when they improve grouping. Use existing component folders such as `Commands`, `Settings`, `Metrics`, `Monitoring`, or `Middleware` when they describe the code more precisely.
 - If a type does not fit a project folder category, place it in the component or project root rather than introducing an unrelated top-level folder.
 - Generally, keep only one type in a file. Name the file with PascalCase and match the contained type name.
-- For a large type with a substantial nested or partial implementation, use `partial` and name supporting files after the nested type or their function, such as `GridBotMetrics.cs` and `GridBotMetrics.Commands.cs`.
+- For a large type with a substantial nested or partial implementation, use `partial` and name supporting files `Type.PascalCaseName.cs` after the nested type or their function, such as `GridBotMetrics.cs` and `GridBotMetrics.Commands.cs`.
 
 ### Documentation
 
@@ -581,9 +581,11 @@ Projects, including unit tests, generate XML documentation and report missing do
 
 `GRID003` checks the project directory name and, for projects in a `src` directory, its parent project folder for kebab-case. `GRID004` checks top-level enums, interfaces, exception classes, extension-method classes, and classes named with a `Factory` suffix against their corresponding folders. It checks classes implementing any interface, including inherited and framework interfaces, against `Implementation` or an applicable specialized folder. Subfolders are accepted; nested types, generated code, and files linked from outside the project directory are excluded. Both diagnostics are warnings.
 
-The analyzer does not infer whether an arbitrary class is a model, operation, or other specialized type; selecting an applicable specialized folder remains a manual decision. It does not classify dependency groups, compare using directives across separate block namespace scopes, or enforce filename matching or member order. The standard using organizer does not implement the required length ordering.
+`GRID005` warns when a file declares more than one distinct top-level type. `GRID006` checks that filenames match the type name and use PascalCase; partial types may use `Type.PascalCaseName.cs` or multiple PascalCase suffixes. Nested types and generated files are excluded. The descriptive value of a partial filename remains a manual check.
 
-The analyzer project uses the same built-in style and documentation settings. Its unit tests also run its using-directive and type-placement rules against the analyzer's own source.
+The analyzer does not infer whether an arbitrary class is a model, operation, or other specialized type; selecting an applicable specialized folder remains a manual decision. It does not classify dependency groups, compare using directives across separate block namespace scopes, or enforce member order. The standard using organizer does not implement the required length ordering.
+
+The analyzer project uses the same built-in style and documentation settings. Its unit tests also run its rules against the analyzer's own source.
 
 For a feature affecting the gRPC API, update:
 
