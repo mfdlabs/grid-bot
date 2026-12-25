@@ -1,4 +1,6 @@
 <Project>
+  <Import Project="../../../targets/code-style.targets" />
+
   <PropertyGroup Label="DefaultWarnings">
     <NoWarn>$(NoWarn);4014</NoWarn>
   </PropertyGroup>

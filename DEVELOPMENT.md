@@ -434,6 +434,7 @@ For C# additions and edits, follow these conventions in addition to the reposito
 ### File and folder layout
 
 - Place executable projects under `src` and libraries under their component directory, for example `lib/grid/` or `services/grid-bot/lib/`.
+- Name project folders in kebab-case: use lowercase words separated by hyphens, such as `grid-bot-analyzers` or `grid-port-management-tests-unit`. This applies to project directories, not type-category folders such as `Interfaces` and `Implementation`.
 - Existing code uses descriptive component folders rather than forcing every type into a single top-level layout. Group new types within the relevant component folder:
 
   | Folder | Purpose |
@@ -495,6 +496,7 @@ Delegate XML documentation follows the same rules as public methods, including t
   2. NuGet packages
   3. Project namespaces
 - Within each group, order namespace names by length: shortest names first and longest names last. Equal-length names may be ordered either way.
+- Separate using groups with a blank line.
 - Put project-related namespaces after third-party and NuGet namespaces, and apply the same length-based ordering within that project namespace group.
 - Place all `using x = y` alias directives together after the regular namespace `using` directives, and keep them as the final using directives immediately before types or executable code.
 - Use aliases only when they improve clarity or resolve naming conflicts. For aliases already used in this repository, see [`IClientSettingsFactory.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/client-settings/Interfaces/IClientSettingsFactory.cs), [`IServiceCollectionExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/src/Extensions/IServiceCollectionExtensions.cs), [`ExecuteScript.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/commands/Modules/Unified/ExecuteScript.cs), and [`ProcessExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/lib/grid/process-management/Extensions/ProcessExtensions.cs).
@@ -575,7 +577,11 @@ public class Test
 
 The repository's `.editorconfig` enables build warnings for block-scoped namespaces and type names that do not follow PascalCase or the `I`-prefixed interface convention, including in unit tests. Builds report these style diagnostics through `EnforceCodeStyleInBuild`. Existing block-scoped files can remain unchanged as described above; these warnings are not build errors.
 
-Projects, including unit tests, generate XML documentation and report missing documentation through compiler warning `CS1591`, except where a project explicitly suppresses it. These checks do not enforce folder placement, filename matching, member order, namespace length ordering, or aliases last. The standard using organizer does not implement the required length ordering, so check that ordering manually.
+Projects, including unit tests, generate XML documentation and report missing documentation through compiler warning `CS1591`, except where a project explicitly suppresses it. The repository's analyzer reports `GRID001` when regular using directives are not ordered by length within a blank-line-separated group and `GRID002` when aliases precede regular usings in the same scope or across a file-scoped namespace boundary. These diagnostics are warnings, and generated code is excluded.
+
+The analyzer does not classify dependency groups or compare using directives across separate block namespace scopes; group classification remains a manual check. It also does not enforce folder placement, filename matching, or member order. The standard using organizer does not implement the required length ordering.
+
+The analyzer project uses the same built-in style and documentation settings. Its unit tests also run its using-directive rules against the analyzer's own source. Project folder naming is currently checked manually.
 
 For a feature affecting the gRPC API, update:
 
