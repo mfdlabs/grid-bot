@@ -96,7 +96,11 @@ public static class IServiceProviderExtensions
         {
             builder.Logging.AddProvider(new JsonFileLoggerProvider(
                 globalOptions.DefaultLoggerFileDirectory,
-                globalOptions.DefaultLoggerFileName));
+                globalOptions.DefaultLoggerFileName,
+                globalOptions.DefaultLoggerFileMaxBytes,
+                globalOptions.DefaultLoggerFileRetainedCount,
+                globalOptions.DefaultLoggerFileCompressRotated,
+                globalOptions.DefaultLoggerFileMaxDirectoryBytes));
             var fileLevel = globalOptions.DefaultLoggerFileLevel ?? globalOptions.DefaultLoggerLevel;
             builder.Logging.AddFilter<JsonFileLoggerProvider>(
                 (_, level) => level >= fileLevel);

@@ -93,7 +93,11 @@ internal static class Runner
             {
                 builder.AddProvider(new JsonFileLoggerProvider(
                     settings.DefaultLoggerFileDirectory,
-                    settings.DefaultLoggerFileName));
+                    settings.DefaultLoggerFileName,
+                    settings.DefaultLoggerFileMaxBytes,
+                    settings.DefaultLoggerFileRetainedCount,
+                    settings.DefaultLoggerFileCompressRotated,
+                    settings.DefaultLoggerFileMaxDirectoryBytes));
                 var fileLevel = settings.DefaultLoggerFileLevel ?? settings.DefaultLoggerLevel;
                 builder.AddFilter<JsonFileLoggerProvider>(
                     (_, level) => level >= fileLevel);

@@ -129,7 +129,13 @@ public static class IServiceCollectionExtensions
             var options = provider.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
 
             return options?.DefaultLoggerLogToFile == true
-                ? new JsonFileLoggerProvider(options.DefaultLoggerFileDirectory, options.DefaultLoggerFileName)
+                ? new JsonFileLoggerProvider(
+                    options.DefaultLoggerFileDirectory,
+                    options.DefaultLoggerFileName,
+                    options.DefaultLoggerFileMaxBytes,
+                    options.DefaultLoggerFileRetainedCount,
+                    options.DefaultLoggerFileCompressRotated,
+                    options.DefaultLoggerFileMaxDirectoryBytes)
                 : NullLoggerProvider.Instance;
         })
         .AddSingleton<MILogger>(provider =>

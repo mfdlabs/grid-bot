@@ -151,6 +151,45 @@ public sealed class LoggingConfigurationTests
         }
     }
 
+    /// <summary>
+    /// Verifies the file provider rotates, compresses, and retains bounded log files.
+    /// </summary>
+    [Fact]
+    public void JsonFileLoggerProvider_RotatesAndRetainsFiles()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "grid-bot-logging-tests", Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            using (var provider = new JsonFileLoggerProvider(
+                directory,
+                "service.log",
+                maxFileSizeBytes: 256,
+                retainedFileCount: 2,
+                compressRotatedFiles: true,
+                maxDirectorySizeBytes: 1024))
+            {
+                var logger = provider.CreateLogger("tests");
+                for (var index = 0; index < 8; index++)
+                    logger.LogInformation("Rotation record {index} {payload}", index, new string('x', 100));
+            }
+
+            Assert.True(File.Exists(Path.Combine(directory, "service.log")));
+            Assert.True(File.Exists(Path.Combine(directory, "service.log.1.gz")));
+            Assert.True(File.Exists(Path.Combine(directory, "service.log.2.gz")));
+            Assert.False(File.Exists(Path.Combine(directory, "service.log.3.gz")));
+            Assert.InRange(
+                Directory.EnumerateFiles(directory, "service.log*").Sum(path => new FileInfo(path).Length),
+                0,
+                1024);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private sealed class CapturingProcessor(List<LogRecord> records) : BaseProcessor<LogRecord>
     {
         public override void OnEnd(LogRecord data) => records.Add(data);

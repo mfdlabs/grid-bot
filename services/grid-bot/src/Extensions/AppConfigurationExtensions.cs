@@ -85,7 +85,11 @@ public static class AppConfigurationExtensions
                 {
                     logging.AddProvider(new JsonFileLoggerProvider(
                         bootstrapOptions.DefaultLoggerFileDirectory,
-                        bootstrapOptions.DefaultLoggerFileName));
+                        bootstrapOptions.DefaultLoggerFileName,
+                        bootstrapOptions.DefaultLoggerFileMaxBytes,
+                        bootstrapOptions.DefaultLoggerFileRetainedCount,
+                        bootstrapOptions.DefaultLoggerFileCompressRotated,
+                        bootstrapOptions.DefaultLoggerFileMaxDirectoryBytes));
                     var fileLevel = bootstrapOptions.DefaultLoggerFileLevel ?? bootstrapOptions.DefaultLoggerLevel;
                     logging.AddFilter<JsonFileLoggerProvider>(
                         (_, level) => level >= fileLevel);

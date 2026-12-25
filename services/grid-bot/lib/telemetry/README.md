@@ -91,6 +91,15 @@ section:
 | `DefaultLoggerFileLevel` | unset | Minimum file level; falls back to `DefaultLoggerLevel`. |
 | `DefaultLoggerFileDirectory` | `${TEMP}/mfdlabs/logs` | Directory for the optional file sink; `DEFAULT_LOG_FILE_DIRECTORY` is used as the default when set. |
 | `DefaultLoggerFileName` | `grid-bot.log` | File name for the optional file sink. |
+| `DefaultLoggerFileMaxBytes` | `104857600` | Maximum active file size before rotation. |
+| `DefaultLoggerFileRetainedCount` | `7` | Number of rotated files retained. |
+| `DefaultLoggerFileCompressRotated` | `true` | Compresses rotated files as `.gz`. |
+| `DefaultLoggerFileMaxDirectoryBytes` | `1073741824` | Maximum combined size of active and rotated files. |
+
+When the active file reaches its size limit, it is rotated to
+`<file>.1` (or `<file>.1.gz`) and older files are shifted and expired.
+The directory quota removes the oldest rotated files first. Set the retained
+count to `0` to disable rotated files and truncate the active file on rotation.
 
 Disabling both local sinks does not disable OTLP export. The recovery service
 has the equivalent `DefaultLogger*` settings in its root configuration.

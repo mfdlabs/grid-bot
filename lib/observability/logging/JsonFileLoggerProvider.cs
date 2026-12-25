@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -15,8 +16,14 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalScope
 {
-    private readonly StreamWriter _writer;
+    private readonly string _directory;
+    private readonly string _fileName;
+    private readonly long _maxFileSizeBytes;
+    private readonly int _retainedFileCount;
+    private readonly bool _compressRotatedFiles;
+    private readonly long _maxDirectorySizeBytes;
     private readonly object _sync = new();
+    private StreamWriter _writer;
     private IExternalScopeProvider _scopeProvider = new LoggerExternalScopeProvider();
 
     /// <summary>
@@ -24,7 +31,17 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
     /// </summary>
     /// <param name="directory">The output directory.</param>
     /// <param name="fileName">The output file name.</param>
-    public JsonFileLoggerProvider(string directory, string fileName)
+    /// <param name="maxFileSizeBytes">The maximum active file size before rotation.</param>
+    /// <param name="retainedFileCount">The number of rotated files to retain.</param>
+    /// <param name="compressRotatedFiles">Whether rotated files should be gzip compressed.</param>
+    /// <param name="maxDirectorySizeBytes">The maximum combined size of active and rotated files.</param>
+    public JsonFileLoggerProvider(
+        string directory,
+        string fileName,
+        long maxFileSizeBytes = 100 * 1024 * 1024,
+        int retainedFileCount = 7,
+        bool compressRotatedFiles = true,
+        long maxDirectorySizeBytes = 1024 * 1024 * 1024)
     {
         if (string.IsNullOrWhiteSpace(directory))
             throw new ArgumentException("A log directory is required.", nameof(directory));
@@ -32,15 +49,24 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
         if (string.IsNullOrWhiteSpace(fileName))
             throw new ArgumentException("A log file name is required.", nameof(fileName));
 
-        Directory.CreateDirectory(directory);
+        if (maxFileSizeBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxFileSizeBytes));
 
-        var path = Path.Combine(directory, fileName);
-        _writer = new StreamWriter(
-            new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite),
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
-        {
-            AutoFlush = true
-        };
+        if (retainedFileCount < 0)
+            throw new ArgumentOutOfRangeException(nameof(retainedFileCount));
+
+        if (maxDirectorySizeBytes < maxFileSizeBytes)
+            throw new ArgumentOutOfRangeException(nameof(maxDirectorySizeBytes));
+
+        _directory = directory;
+        _fileName = fileName;
+        _maxFileSizeBytes = maxFileSizeBytes;
+        _retainedFileCount = retainedFileCount;
+        _compressRotatedFiles = compressRotatedFiles;
+        _maxDirectorySizeBytes = maxDirectorySizeBytes;
+        Directory.CreateDirectory(directory);
+        _writer = OpenWriter();
+        EnforceRetention();
     }
 
     /// <summary>
@@ -54,7 +80,7 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
 
     /// <inheritdoc />
     public ILogger CreateLogger(string categoryName)
-        => new JsonFileLogger(categoryName, _writer, _sync, _scopeProvider);
+        => new JsonFileLogger(categoryName, this);
 
     /// <inheritdoc />
     public void SetScopeProvider(IExternalScopeProvider scopeProvider)
@@ -67,15 +93,147 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
             _writer.Dispose();
     }
 
+    private StreamWriter OpenWriter()
+        => new(
+            new FileStream(
+                Path.Combine(_directory, _fileName),
+                FileMode.Append,
+                FileAccess.Write,
+                FileShare.ReadWrite),
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
+        {
+            AutoFlush = true
+        };
+
+    private void Write(string line)
+    {
+        lock (_sync)
+        {
+            var bytes = Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+            if (_writer.BaseStream.Length + bytes > _maxFileSizeBytes)
+                Rotate();
+
+            EnforceQuota(bytes);
+            _writer.WriteLine(line);
+        }
+    }
+
+    private void Rotate()
+    {
+        _writer.Dispose();
+
+        var activePath = Path.Combine(_directory, _fileName);
+        if (File.Exists(activePath) && new FileInfo(activePath).Length > 0)
+        {
+            for (var index = _retainedFileCount - 1; index >= 1; index--)
+            {
+                MoveRotated(index, index + 1);
+            }
+
+            if (_retainedFileCount > 0)
+            {
+                var rotatedPath = GetRotatedPath(1);
+                File.Move(activePath, rotatedPath, overwrite: true);
+                if (_compressRotatedFiles)
+                    Compress(rotatedPath);
+            }
+            else
+            {
+                File.Delete(activePath);
+            }
+        }
+
+        _writer = OpenWriter();
+        EnforceRetention();
+    }
+
+    private string GetRotatedPath(int index)
+        => Path.Combine(_directory, $"{_fileName}.{index}");
+
+    private void MoveRotated(int sourceIndex, int targetIndex)
+    {
+        var source = GetRotatedPath(sourceIndex);
+        var target = GetRotatedPath(targetIndex);
+        var compressedSource = $"{source}.gz";
+        var compressedTarget = $"{target}.gz";
+
+        if (File.Exists(compressedTarget))
+            File.Delete(compressedTarget);
+
+        if (File.Exists(target))
+            File.Delete(target);
+
+        if (File.Exists(compressedSource))
+            File.Move(compressedSource, compressedTarget);
+        else if (File.Exists(source))
+            File.Move(source, target);
+    }
+
+    private void Compress(string path)
+    {
+        var compressedPath = $"{path}.gz";
+        using (var source = File.OpenRead(path))
+        using (var target = File.Create(compressedPath))
+        using (var gzip = new GZipStream(target, CompressionLevel.Fastest))
+            source.CopyTo(gzip);
+
+        File.Delete(path);
+    }
+
+    private void EnforceRetention()
+    {
+        var rotatedFiles = Directory.EnumerateFiles(_directory, $"{_fileName}.*")
+            .Where(path => TryGetRotationIndex(path, out _))
+            .OrderByDescending(path => GetRotationIndex(path))
+            .ToList();
+
+        foreach (var file in rotatedFiles.Where(file => GetRotationIndex(file) > _retainedFileCount))
+            File.Delete(file);
+    }
+
+    private int GetRotationIndex(string path)
+    {
+        return TryGetRotationIndex(path, out var index) ? index : int.MaxValue;
+    }
+
+    private bool TryGetRotationIndex(string path, out int index)
+    {
+        index = 0;
+        var fileName = Path.GetFileName(path);
+        if (!fileName.StartsWith($"{_fileName}.", StringComparison.Ordinal))
+            return false;
+
+        var suffix = fileName[(_fileName.Length + 1)..].Split('.').First();
+        return int.TryParse(suffix, out index);
+    }
+
+    private void EnforceQuota(long incomingBytes = 0)
+    {
+        EnforceRetention();
+        var files = Directory.EnumerateFiles(_directory, $"{_fileName}*")
+            .Select(path => new FileInfo(path))
+            .OrderBy(file => file.FullName == Path.Combine(_directory, _fileName) ? 1 : 0)
+            .ThenBy(file => file.LastWriteTimeUtc)
+            .ToList();
+
+        var total = files.Sum(file => file.Length);
+        foreach (var file in files)
+        {
+            if (total + incomingBytes <= _maxDirectorySizeBytes || file.FullName == Path.Combine(_directory, _fileName))
+                break;
+
+            total -= file.Length;
+            File.Delete(file.FullName);
+        }
+    }
+
     private sealed class JsonFileLogger(
         string categoryName,
-        StreamWriter writer,
-        object sync,
-        IExternalScopeProvider scopeProvider) : ILogger
+        JsonFileLoggerProvider provider) : ILogger
     {
         public IDisposable BeginScope<TState>(TState state)
             where TState : notnull
-            => scopeProvider.Push(state);
+            => provider._scopeProvider.Push(state);
 
         public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None;
 
@@ -102,7 +260,7 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
             AddState(record, state);
 
             var scopes = new List<object>();
-            scopeProvider.ForEachScope((scope, values) => values.Add(Normalize(scope)), scopes);
+            provider._scopeProvider.ForEachScope((scope, values) => values.Add(Normalize(scope)), scopes);
 
             if (scopes.Count > 0)
                 record["scopes"] = scopes;
@@ -121,8 +279,7 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
 
             var line = JsonSerializer.Serialize(record);
 
-            lock (sync)
-                writer.WriteLine(line);
+            provider.Write(line);
         }
 
         private static void AddState<TState>(Dictionary<string, object> record, TState state)

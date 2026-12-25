@@ -68,6 +68,26 @@ public class GlobalOptions
     public string DefaultLoggerFileName { get; set; } = "grid-bot.log";
 
     /// <summary>
+    /// Gets or sets the maximum size of the active log file in bytes.
+    /// </summary>
+    public long DefaultLoggerFileMaxBytes { get; set; } = 100 * 1024 * 1024;
+
+    /// <summary>
+    /// Gets or sets the number of rotated log files to retain.
+    /// </summary>
+    public int DefaultLoggerFileRetainedCount { get; set; } = 7;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether rotated log files are gzip compressed.
+    /// </summary>
+    public bool DefaultLoggerFileCompressRotated { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the maximum combined size of active and rotated log files in bytes.
+    /// </summary>
+    public long DefaultLoggerFileMaxDirectoryBytes { get; set; } = 1024 * 1024 * 1024;
+
+    /// <summary>
     /// Gets or sets the Discord URL for the primary support guild.
     /// </summary>
     public string SupportGuildDiscordUrl { get; set; } = "https://discord.gg/hdg2z6bm5c";
