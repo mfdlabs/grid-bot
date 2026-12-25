@@ -36,12 +36,12 @@ public sealed class TypePlacementAnalyzerTests
     {
         private readonly AnalyzerConfigOptions _options;
 
+        public override AnalyzerConfigOptions GlobalOptions => _options;
+
         public ProjectOptionsProvider(string projectDirectory)
         {
             _options = new ProjectOptions(projectDirectory);
         }
-
-        public override AnalyzerConfigOptions GlobalOptions => _options;
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => _options;
 

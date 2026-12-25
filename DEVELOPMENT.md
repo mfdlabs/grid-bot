@@ -583,7 +583,9 @@ Projects, including unit tests, generate XML documentation and report missing do
 
 `GRID005` warns when a file declares more than one distinct top-level type. `GRID006` checks that filenames match the type name and use PascalCase; partial types may use `Type.PascalCaseName.cs` or multiple PascalCase suffixes. Nested types and generated files are excluded. The descriptive value of a partial filename remains a manual check.
 
-The analyzer does not infer whether an arbitrary class is a model, operation, or other specialized type; selecting an applicable specialized folder remains a manual decision. It does not classify dependency groups, compare using directives across separate block namespace scopes, or enforce member order. The standard using organizer does not implement the required length ordering.
+`GRID007` warns about the documented class-member kind order, and `GRID008` warns about the accessibility order of fields and properties, including indexers. These checks run separately for each class or record-class declaration, including nested classes; they do not compare separate partial declarations. Combined protected accessibilities are treated as protected, while internal-only members are not assigned an accessibility position. Events, operators, and destructors are not ordered by these rules. Constructors and methods are not sorted by accessibility.
+
+The analyzer does not infer whether an arbitrary class is a model, operation, or other specialized type; selecting an applicable specialized folder remains a manual decision. It does not classify dependency groups or compare using directives across separate block namespace scopes. The standard using organizer does not implement the required length ordering.
 
 The analyzer project uses the same built-in style and documentation settings. Its unit tests also run its rules against the analyzer's own source.
 
