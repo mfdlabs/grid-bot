@@ -3,6 +3,7 @@ namespace Grid.Bot.Telemetry;
 using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
+using System.Diagnostics.CodeAnalysis;
 
 using Grid.Bot.Metrics;
 
@@ -13,7 +14,8 @@ using Grid.Bot.Metrics;
 /// Spans are only created while a tracer is listening to <see cref="Source"/>, so starting one while
 /// tracing is disabled returns <see langword="null"/> and is effectively free.
 /// </remarks>
-public static class GridBotTelemetry
+[SuppressMessage("Style", "GRID004:Place types in the appropriate folder", Justification = "Only file in this project")]
+public static partial class GridBotTelemetry
 {
     /// <summary>
     /// The name of the <see cref="ActivitySource"/>. Tracers subscribe to this name.
@@ -24,127 +26,6 @@ public static class GridBotTelemetry
     /// The <see cref="ActivitySource"/> that all Grid.Bot spans are started from.
     /// </summary>
     public static readonly ActivitySource Source = new(SourceName);
-
-    /// <summary>
-    /// The names of the spans.
-    /// </summary>
-    public static class Spans
-    {
-        /// <summary>
-        /// A text command, from dispatch to completion.
-        /// </summary>
-        public const string Command = "command.execute";
-
-        /// <summary>
-        /// An interaction, from dispatch to completion.
-        /// </summary>
-        public const string Interaction = "interaction.execute";
-
-        /// <summary>
-        /// A script execution request.
-        /// </summary>
-        public const string Script = "script.execute";
-
-        /// <summary>
-        /// Logging a script.
-        /// </summary>
-        public const string ScriptLog = "script.log";
-
-        /// <summary>
-        /// A render request.
-        /// </summary>
-        public const string Render = "render.execute";
-
-        /// <summary>
-        /// Acquiring a Grid job, including waiting for a ready instance.
-        /// </summary>
-        public const string GridJobAcquire = "grid.job.acquire";
-
-        /// <summary>
-        /// Executing a job on the Grid server over SOAP.
-        /// </summary>
-        public const string GridSoapExecute = "grid.soap.execute";
-
-        /// <summary>
-        /// Sending a response to Discord.
-        /// </summary>
-        public const string DiscordRespond = "discord.respond";
-
-        /// <summary>
-        /// Refreshing the client settings.
-        /// </summary>
-        public const string ClientSettingsRefresh = "client_settings.refresh";
-    }
-
-    /// <summary>
-    /// The names of the span attributes.
-    /// </summary>
-    /// <remarks>
-    /// Unlike metric labels, span attributes may carry request-specific values such as identifiers.
-    /// Never record message content or scripts.
-    /// </remarks>
-    public static class Tags
-    {
-        /// <summary>
-        /// The outcome, a value from <see cref="MetricOutcomes"/>.
-        /// </summary>
-        public const string Outcome = "gridbot.outcome";
-
-        /// <summary>
-        /// The name of the command.
-        /// </summary>
-        public const string CommandName = "gridbot.command.name";
-
-        /// <summary>
-        /// The kind of command, <c>text</c> or <c>interaction</c>.
-        /// </summary>
-        public const string CommandType = "gridbot.command.type";
-
-        /// <summary>
-        /// The Discord interaction type.
-        /// </summary>
-        public const string InteractionType = "gridbot.interaction.type";
-
-        /// <summary>
-        /// The Discord user identifier.
-        /// </summary>
-        public const string DiscordUserId = "discord.user.id";
-
-        /// <summary>
-        /// The Discord guild identifier.
-        /// </summary>
-        public const string DiscordGuildId = "discord.guild.id";
-
-        /// <summary>
-        /// The Discord channel identifier.
-        /// </summary>
-        public const string DiscordChannelId = "discord.channel.id";
-
-        /// <summary>
-        /// The identifier of the Grid job.
-        /// </summary>
-        public const string GridJobId = "gridbot.grid.job.id";
-
-        /// <summary>
-        /// The reason a Grid job was rejected.
-        /// </summary>
-        public const string GridJobRejectionReason = "gridbot.grid.job.rejection_reason";
-
-        /// <summary>
-        /// Whether a response was sent to an interaction or a message.
-        /// </summary>
-        public const string RespondTarget = "gridbot.discord.respond.target";
-
-        /// <summary>
-        /// The identifier of a script execution.
-        /// </summary>
-        public const string ScriptExecutionId = "gridbot.script.execution_id";
-
-        /// <summary>
-        /// The SHA-256 hash of the normalized script.
-        /// </summary>
-        public const string ScriptHash = "gridbot.script.hash";
-    }
 
     /// <summary>
     /// Records an outcome on a span. Unexpected failures and timeouts mark the span as an error.
@@ -173,6 +54,7 @@ public static class GridBotTelemetry
     /// <param name="operation">The operation to run.</param>
     /// <param name="kind">The <see cref="ActivityKind"/> of the span.</param>
     /// <returns>The result of <paramref name="operation"/>.</returns>
+    /// <exception cref="Exception">Rethrows any exception thrown by <paramref name="operation"/> after marking the span as an error.</exception>
     public static T Run<T>(string spanName, Func<T> operation, ActivityKind kind = ActivityKind.Internal)
     {
         using var activity = Source.StartActivity(spanName, kind);
@@ -197,6 +79,7 @@ public static class GridBotTelemetry
     /// <param name="operation">The operation to run.</param>
     /// <param name="kind">The <see cref="ActivityKind"/> of the span.</param>
     /// <returns>The result of <paramref name="operation"/>.</returns>
+    /// <exception cref="Exception">Rethrows any exception thrown by <paramref name="operation"/> after marking the span as an error.</exception>
     public static async Task<T> RunAsync<T>(string spanName, Func<Task<T>> operation, ActivityKind kind = ActivityKind.Internal)
     {
         using var activity = Source.StartActivity(spanName, kind);
@@ -221,6 +104,7 @@ public static class GridBotTelemetry
     /// <param name="kind">The <see cref="ActivityKind"/> of the span.</param>
     /// <param name="configure">An optional callback to tag the span. Only called when the span is being recorded.</param>
     /// <returns>A <see cref="Task"/> that completes when <paramref name="operation"/> does.</returns>
+    /// <exception cref="Exception">Rethrows any exception thrown by <paramref name="operation"/> after marking the span as an error.</exception>
     public static async Task RunAsync(
         string spanName,
         Func<Task> operation,
