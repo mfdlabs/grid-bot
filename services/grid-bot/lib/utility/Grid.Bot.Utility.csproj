@@ -12,6 +12,7 @@
     <ProjectReference Include="../metrics/Grid.Bot.Metrics.csproj" />
     <ProjectReference Include="../telemetry/Grid.Bot.Telemetry.csproj" />
     <ProjectReference Include="../settings/Grid.Bot.Settings.csproj" />
+    <ProjectReference Include="$(RootDirectory)lib/observability/logging/Grid.Logging.csproj" />
   </ItemGroup>
 
   <ItemGroup Label="CustomPackages">

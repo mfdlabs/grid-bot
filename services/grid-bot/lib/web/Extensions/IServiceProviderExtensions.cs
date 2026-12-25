@@ -1,6 +1,8 @@
 namespace Grid.Bot.Web;
 
 using System;
+using System.Diagnostics;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
@@ -22,6 +24,8 @@ using ClientSettings;
 using Routes;
 using Middleware;
 using Extensions;
+using Grid.Logging;
+using Grid.Bot;
 
 /// <summary>
 /// gRPC extensions for the <see cref="IServiceProvider"/>
@@ -57,7 +61,30 @@ public static class IServiceProviderExtensions
         var builder = WebApplication.CreateBuilder([.. args]);
 
         builder.Logging.ClearProviders();
-        builder.Logging.AddConsole();
+        var globalOptions = services.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
+        builder.Logging.Configure(options => options.ActivityTrackingOptions =
+            ActivityTrackingOptions.TraceId
+            | ActivityTrackingOptions.SpanId
+            | ActivityTrackingOptions.ParentId
+            | ActivityTrackingOptions.TraceState);
+
+        if (globalOptions?.DefaultLoggerLogToConsole != false)
+        {
+            builder.Logging.AddJsonConsole(options =>
+            {
+                options.IncludeScopes = true;
+                options.TimestampFormat = "O";
+                options.UseUtcTimestamp = true;
+                options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
+            });
+        }
+
+        if (globalOptions?.DefaultLoggerLogToFile == true)
+        {
+            builder.Logging.AddProvider(new JsonFileLoggerProvider(
+                globalOptions.DefaultLoggerFileDirectory,
+                globalOptions.DefaultLoggerFileName));
+        }
 
         var avatarOptions = services.GetRequiredService<IOptionsMonitor<AvatarOptions>>();
         var clientSettingsOptions = services.GetRequiredService<IOptionsMonitor<ClientSettingsOptions>>();

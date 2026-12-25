@@ -1,6 +1,8 @@
 namespace Grid.Bot.Grpc;
 
 using System;
+using System.Diagnostics;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Security.Authentication;
@@ -16,6 +18,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Discord.WebSocket;
 
 using Utility;
+using Grid.Logging;
+using Grid.Bot;
 
 using StructuredLogger = Microsoft.Extensions.Logging.ILogger<GridBotGrpcServer>;
 using StructuredEventId = Microsoft.Extensions.Logging.EventId;
@@ -64,7 +68,30 @@ public static class IServiceProviderExtensions
         var builder = WebApplication.CreateBuilder([.. args]);
 
         builder.Logging.ClearProviders();
-        builder.Logging.AddConsole();
+        var globalOptions = services.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
+        builder.Logging.Configure(options => options.ActivityTrackingOptions =
+            ActivityTrackingOptions.TraceId
+            | ActivityTrackingOptions.SpanId
+            | ActivityTrackingOptions.ParentId
+            | ActivityTrackingOptions.TraceState);
+
+        if (globalOptions?.DefaultLoggerLogToConsole != false)
+        {
+            builder.Logging.AddJsonConsole(options =>
+            {
+                options.IncludeScopes = true;
+                options.TimestampFormat = "O";
+                options.UseUtcTimestamp = true;
+                options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
+            });
+        }
+
+        if (globalOptions?.DefaultLoggerLogToFile == true)
+        {
+            builder.Logging.AddProvider(new JsonFileLoggerProvider(
+                globalOptions.DefaultLoggerFileDirectory,
+                globalOptions.DefaultLoggerFileName));
+        }
 
         StructuredLogger structuredLogger = null;
 

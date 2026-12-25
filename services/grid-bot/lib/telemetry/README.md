@@ -74,15 +74,32 @@ contain user input. Failed spans record only the exception type.
 
 ## Logs
 
-When tracing is enabled, log lines written inside a trace get a
-`[trace_id=<id>]` prefix. Outside of a trace there is no prefix. This lets you
-jump from a log line to its trace.
+Application logs are emitted as single-line JSON through the native
+Microsoft.Extensions.Logging console provider. When a trace is active, the
+JSON record includes its `TraceId` and `SpanId`; outside a trace those fields
+are empty. Message-template values and active scopes remain structured JSON
+properties.
+
+Local sinks are independently configurable through the `Global` settings
+section:
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `DefaultLoggerLogToConsole` | `true` | Writes JSON logs to standard output. Set to `false` for services that rely exclusively on OTLP or file output. |
+| `DefaultLoggerLogToFile` | `false` | Writes JSON lines to a local file. |
+| `DefaultLoggerFileDirectory` | `${TEMP}/mfdlabs/logs` | Directory for the optional file sink; `DEFAULT_LOG_FILE_DIRECTORY` is used as the default when set. |
+| `DefaultLoggerFileName` | `grid-bot.log` | File name for the optional file sink. |
+
+Disabling both local sinks does not disable OTLP export. The recovery service
+has the equivalent `DefaultLogger*` settings in its root configuration.
 
 ### Exporting logs to Loki
 
-Log export is **off by default**. When enabled, every line written through
-`Logger` is also exported over OTLP, so it can be stored in Grafana Loki and
-explored on a dashboard. The console and log file output are unchanged.
+Log export is **off by default**. When enabled, every record written through
+Microsoft.Extensions.Logging is also exported over OTLP, so it can be stored
+in Grafana Loki and explored on a dashboard. The exported record retains its
+structured message-template values, scopes, severity, logger category, and
+trace/span correlation.
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -90,7 +107,7 @@ explored on a dashboard. The console and log file output are unchanged.
 | `LoggingOtlpEndpoint` | `http://localhost:4317` | Where logs are sent. For `HttpProtobuf` this must include the signal path, which is `<loki>/otlp/v1/logs` for Loki. |
 | `LoggingOtlpProtocol` | `Grpc` | `Grpc` or `HttpProtobuf`. Loki accepts `HttpProtobuf` only. |
 | `LoggingOtlpHeaders` | | Comma separated `key=value` headers sent on each export, for example an auth token or `X-Scope-OrgID=<tenant>`. Keep this in Vault. |
-| `LoggingMinimumLevel` | `Information` | The most verbose level that is exported: `Error`, `Warning`, `Information`, `Debug`, or `Verbose`. |
+| `LoggingMinimumLevel` | `Information` | The most verbose level that is exported: `Error`, `Warning`, `Information`, `Debug`, or `Trace`. |
 | `LoggingServiceName` | `grid-bot` | The `service.name` reported with logs. |
 
 For example, to export to a local Loki:
@@ -147,7 +164,7 @@ docker compose -f services/grid-bot/scripts/loki/docker-compose.yml down
 For the Nomad-hosted Loki service, use
 `https://loki.wck02.vmminfra.dev/otlp/v1/logs` as the endpoint.
 
-Each exported record has the resource attributes `service.name` and
+Each exported record has the resource attributes `service.name`,
 `deployment.environment.name`, the level as its severity, and a `logger.name`
 attribute with the name of the logger that wrote the line. Use `logger.name` to
 group or filter logs. Records written inside a trace also carry its `trace_id`

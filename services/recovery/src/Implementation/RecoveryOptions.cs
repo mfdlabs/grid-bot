@@ -1,6 +1,7 @@
 namespace Grid.Bot;
 
 using System;
+using System.IO;
 
 using Microsoft.Extensions.Logging;
 
@@ -43,6 +44,28 @@ public class RecoveryOptions
     /// Gets or sets the default logger level.
     /// </summary>
     public LogLevel DefaultLoggerLevel { get; set; } = LogLevel.Information;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether recovery logs are written to the console.
+    /// </summary>
+    public bool DefaultLoggerLogToConsole { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether recovery logs are written to a JSON file.
+    /// </summary>
+    public bool DefaultLoggerLogToFile { get; set; }
+
+    /// <summary>
+    /// Gets or sets the directory for the optional recovery log file.
+    /// </summary>
+    public string DefaultLoggerFileDirectory { get; set; } =
+        Environment.GetEnvironmentVariable("DEFAULT_LOG_FILE_DIRECTORY")
+        ?? Path.Combine(Path.GetTempPath(), "mfdlabs", "logs");
+
+    /// <summary>
+    /// Gets or sets the file name for the optional recovery log file.
+    /// </summary>
+    public string DefaultLoggerFileName { get; set; } = "grid-bot-recovery.log";
 
     /// <summary>
     /// Gets or sets the metrics server port.

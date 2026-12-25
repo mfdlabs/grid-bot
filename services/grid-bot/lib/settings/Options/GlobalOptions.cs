@@ -1,6 +1,7 @@
 namespace Grid.Bot;
 
 using System;
+using System.IO;
 
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
@@ -38,6 +39,23 @@ public class GlobalOptions
     /// Gets or sets a value indicating whether the default logger logs to console.
     /// </summary>
     public bool DefaultLoggerLogToConsole { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the default logger writes JSON lines to a file.
+    /// </summary>
+    public bool DefaultLoggerLogToFile { get; set; }
+
+    /// <summary>
+    /// Gets or sets the directory for the optional default log file.
+    /// </summary>
+    public string DefaultLoggerFileDirectory { get; set; } =
+        Environment.GetEnvironmentVariable("DEFAULT_LOG_FILE_DIRECTORY")
+        ?? Path.Combine(Path.GetTempPath(), "mfdlabs", "logs");
+
+    /// <summary>
+    /// Gets or sets the file name for the optional default log file.
+    /// </summary>
+    public string DefaultLoggerFileName { get; set; } = "grid-bot.log";
 
     /// <summary>
     /// Gets or sets the Discord URL for the primary support guild.

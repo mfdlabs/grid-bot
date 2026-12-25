@@ -53,33 +53,7 @@ public static class LogExportExtensions
         if (loggerFactory is not LoggerFactory concreteLoggerFactory)
             throw new InvalidOperationException("The application logger factory must be Microsoft.Extensions.Logging.LoggerFactory.");
 
-        var loggerOptions = new OpenTelemetryLoggerOptions
-        {
-            IncludeFormattedMessage = true,
-            ParseStateValues = true
-        };
-
-        loggerOptions.SetResourceBuilder(ResourceBuilder.CreateDefault()
-            .AddService(
-                serviceName: options.LoggingServiceName,
-                serviceVersion: version,
-                serviceInstanceId: Environment.MachineName
-            )
-            .AddAttributes([
-                new("deployment.environment.name", EnvironmentDataProvider.EnvironmentName),
-                new("session.id", SessionId),
-            ]));
-
-        loggerOptions.AddOtlpExporter(exporter =>
-        {
-            exporter.Endpoint = new Uri(options.LoggingOtlpEndpoint);
-            exporter.Protocol = options.LoggingOtlpProtocol == TracingOtlpProtocol.HttpProtobuf
-                ? OtlpExportProtocol.HttpProtobuf
-                : OtlpExportProtocol.Grpc;
-
-            if (!string.IsNullOrWhiteSpace(options.LoggingOtlpHeaders))
-                exporter.Headers = options.LoggingOtlpHeaders;
-        });
+        var loggerOptions = CreateLoggerOptions(options, version);
 
         _provider = new OpenTelemetryLoggerProvider(
             new StaticOptionsMonitor<OpenTelemetryLoggerOptions>(loggerOptions));
@@ -98,6 +72,55 @@ public static class LogExportExtensions
             options.LoggingMinimumLevel,
             SessionId
         );
+    }
+
+    /// <summary>
+    /// Creates the OpenTelemetry logger options used by the application.
+    /// </summary>
+    /// <param name="options">The telemetry options.</param>
+    /// <param name="version">The application version.</param>
+    /// <param name="configureExporter">Whether to configure the OTLP exporter.</param>
+    /// <returns>The configured logger options.</returns>
+    internal static OpenTelemetryLoggerOptions CreateLoggerOptions(
+        TelemetryOptions options,
+        string version,
+        bool configureExporter = true)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var loggerOptions = new OpenTelemetryLoggerOptions
+        {
+            IncludeFormattedMessage = true,
+            IncludeScopes = true,
+            ParseStateValues = true
+        };
+
+        loggerOptions.SetResourceBuilder(ResourceBuilder.CreateDefault()
+            .AddService(
+                serviceName: options.LoggingServiceName,
+                serviceVersion: version,
+                serviceInstanceId: Environment.MachineName
+            )
+            .AddAttributes([
+                new("deployment.environment.name", EnvironmentDataProvider.EnvironmentName),
+                new("session.id", SessionId),
+            ]));
+
+        if (configureExporter)
+        {
+            loggerOptions.AddOtlpExporter(exporter =>
+            {
+                exporter.Endpoint = new Uri(options.LoggingOtlpEndpoint);
+                exporter.Protocol = options.LoggingOtlpProtocol == TracingOtlpProtocol.HttpProtobuf
+                    ? OtlpExportProtocol.HttpProtobuf
+                    : OtlpExportProtocol.Grpc;
+
+                if (!string.IsNullOrWhiteSpace(options.LoggingOtlpHeaders))
+                    exporter.Headers = options.LoggingOtlpHeaders;
+            });
+        }
+
+        return loggerOptions;
     }
 
     private sealed class StaticOptionsMonitor<T>(T value) : IOptionsMonitor<T>

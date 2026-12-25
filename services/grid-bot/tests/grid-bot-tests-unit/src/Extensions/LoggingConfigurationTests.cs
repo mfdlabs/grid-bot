@@ -1,0 +1,171 @@
+namespace Grid.Bot.Tests.Unit.Extensions;
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+using OpenTelemetry;
+using OpenTelemetry.Logs;
+
+using Xunit;
+
+using Grid.Bot;
+using Grid.Bot.Extensions;
+using Grid.Logging;
+
+/// <summary>
+/// Tests the native logging and OTLP configuration.
+/// </summary>
+public sealed class LoggingConfigurationTests
+{
+    /// <summary>
+    /// Verifies application logs are emitted as structured JSON with activity fields.
+    /// </summary>
+    [Fact]
+    public void AddGlobalLogger_WritesStructuredJson()
+    {
+        var originalOutput = Console.Out;
+        using var output = new StringWriter();
+        Console.SetOut(output);
+
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddGlobalLogger();
+
+            using var provider = services.BuildServiceProvider();
+            using var activity = new Activity("json-log")
+                .SetIdFormat(ActivityIdFormat.W3C)
+                .Start();
+
+            provider.GetRequiredService<ILogger<LoggingConfigurationTests>>()
+                .LogInformation("Processed {item_count} items", 3);
+        }
+        finally
+        {
+            Console.SetOut(originalOutput);
+        }
+
+        using var document = JsonDocument.Parse(output.ToString());
+        var root = document.RootElement;
+
+        Assert.Equal("Processed 3 items", root.GetProperty("Message").GetString());
+        Assert.Equal(3, root.GetProperty("State").GetProperty("item_count").GetInt32());
+        Assert.Contains("TraceId", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("SpanId", output.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Verifies OTLP records retain structured state, scopes, and trace correlation.
+    /// </summary>
+    [Fact]
+    public void CreateLoggerOptions_PreservesStructuredStateAndTraceCorrelation()
+    {
+        var options = LogExportExtensions.CreateLoggerOptions(
+            new TelemetryOptions
+            {
+                LoggingServiceName = "test-service",
+                LoggingOtlpEndpoint = "http://localhost:4317"
+            },
+            "test-version",
+            configureExporter: false);
+
+        var records = new List<LogRecord>();
+        options.AddProcessor(new CapturingProcessor(records));
+
+        using var provider = new OpenTelemetryLoggerProvider(new TestOptionsMonitor<OpenTelemetryLoggerOptions>(options));
+        using var factory = LoggerFactory.Create(builder => builder.AddProvider(provider));
+        using var activity = new Activity("otlp-log")
+            .SetIdFormat(ActivityIdFormat.W3C)
+            .Start();
+
+        var logger = factory.CreateLogger("tests");
+        using (logger.BeginScope(new Dictionary<string, object>
+        {
+            ["request.id"] = "request-1"
+        }))
+        {
+            logger.LogInformation("Processed {item_count} items", 3);
+        }
+
+        var record = Assert.Single(records);
+        Assert.Equal(activity.TraceId, record.TraceId);
+        Assert.Equal(activity.SpanId, record.SpanId);
+        Assert.Equal("Processed 3 items", record.FormattedMessage);
+        Assert.Equal(3, record.Attributes.Single(attribute => attribute.Key == "item_count").Value);
+        Assert.True(options.IncludeScopes);
+    }
+
+    /// <summary>
+    /// Verifies console output can be disabled while JSON file output remains available.
+    /// </summary>
+    [Fact]
+    public void AddGlobalLogger_CanDisableConsoleAndEnableFileOutput()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "grid-bot-logging-tests", Guid.NewGuid().ToString("N"));
+        var fileName = "service.log";
+        var originalOutput = Console.Out;
+        using var output = new StringWriter();
+        Console.SetOut(output);
+
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddOptions<GlobalOptions>().Configure(options =>
+            {
+                options.DefaultLoggerLogToConsole = false;
+                options.DefaultLoggerLogToFile = true;
+                options.DefaultLoggerFileDirectory = directory;
+                options.DefaultLoggerFileName = fileName;
+            });
+            services.AddGlobalLogger();
+
+            using (var provider = services.BuildServiceProvider())
+            {
+                provider.GetRequiredService<ILogger<LoggingConfigurationTests>>()
+                    .LogInformation("File-only {item_count}", 1);
+            }
+
+            var path = JsonFileLoggerProvider.GetPath(directory, fileName);
+            Assert.True(File.Exists(path));
+            Assert.Contains("File-only 1", File.ReadAllText(path), StringComparison.Ordinal);
+            Assert.Empty(output.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOutput);
+
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private sealed class CapturingProcessor(List<LogRecord> records) : BaseProcessor<LogRecord>
+    {
+        public override void OnEnd(LogRecord data) => records.Add(data);
+    }
+
+    private sealed class TestOptionsMonitor<T>(T value) : IOptionsMonitor<T>
+        where T : class
+    {
+        public T CurrentValue { get; } = value;
+
+        public T Get(string name) => CurrentValue;
+
+        public IDisposable OnChange(Action<T, string> listener) => new NoopDisposable();
+
+        private sealed class NoopDisposable : IDisposable
+        {
+            public void Dispose()
+            {
+            }
+        }
+    }
+}

@@ -3,6 +3,8 @@ namespace Grid.Bot.Extensions;
 using System;
 using System.ComponentModel;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text.Json;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Configuration;
@@ -14,6 +16,7 @@ using VaultSharp;
 using Grid.ProcessManagement;
 using Grid.ProcessManagement.Docker;
 using Grid.Bot.Utility;
+using Grid.Logging;
 
 /// <summary>
 /// Extension methods for registering the application configuration.
@@ -54,7 +57,32 @@ public static class AppConfigurationExtensions
 
         if (!localOnly && !string.IsNullOrWhiteSpace(bootstrapOptions.VaultAddress))
         {
-            using var bootstrapLoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
+            using var bootstrapLoggerFactory = LoggerFactory.Create(logging =>
+            {
+                logging.Configure(options => options.ActivityTrackingOptions =
+                    ActivityTrackingOptions.TraceId
+                    | ActivityTrackingOptions.SpanId
+                    | ActivityTrackingOptions.ParentId
+                    | ActivityTrackingOptions.TraceState);
+
+                if (bootstrapOptions.DefaultLoggerLogToConsole)
+                {
+                    logging.AddJsonConsole(options =>
+                    {
+                        options.IncludeScopes = true;
+                        options.TimestampFormat = "O";
+                        options.UseUtcTimestamp = true;
+                        options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
+                    });
+                }
+
+                if (bootstrapOptions.DefaultLoggerLogToFile)
+                {
+                    logging.AddProvider(new JsonFileLoggerProvider(
+                        bootstrapOptions.DefaultLoggerFileDirectory,
+                        bootstrapOptions.DefaultLoggerFileName));
+                }
+            });
             var bootstrapLogger = bootstrapLoggerFactory.CreateLogger<VaultFactory>();
 
             vaultClient = new VaultFactory(bootstrapLogger)

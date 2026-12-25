@@ -38,6 +38,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="$(RootDirectory)lib/observability/logging/Grid.Logging.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

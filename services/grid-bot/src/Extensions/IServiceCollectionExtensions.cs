@@ -1,10 +1,12 @@
 namespace Grid.Bot.Extensions;
 
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 using Discord;
 using Discord.Rest;
@@ -15,6 +17,8 @@ using Discord.Interactions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Console;
 using MILogger = Microsoft.Extensions.Logging.ILogger;
 using MILoggerFactory = Microsoft.Extensions.Logging.ILoggerFactory;
 
@@ -24,6 +28,7 @@ using Commands;
 using ClientSettings;
 using UnifiedCommands.Public;
 
+using Grid.Logging;
 using Grid.JobManagement;
 using Grid.PortManagement;
 using Grid.ProcessManagement;
@@ -70,7 +75,53 @@ public static class IServiceCollectionExtensions
     /// <returns>The <see cref="IServiceCollection"/>.</returns>
     public static IServiceCollection AddGlobalLogger(this IServiceCollection services)
     {
-        services.AddLogging(builder => builder.AddConsole())
+        services.AddLogging(builder => builder
+            .SetMinimumLevel(LogLevel.Trace)
+            .Configure(options => options.ActivityTrackingOptions =
+                ActivityTrackingOptions.TraceId
+                | ActivityTrackingOptions.SpanId
+                | ActivityTrackingOptions.ParentId
+                | ActivityTrackingOptions.TraceState)
+            .AddJsonConsole(options =>
+            {
+                options.IncludeScopes = true;
+                options.TimestampFormat = "O";
+                options.UseUtcTimestamp = true;
+                options.JsonWriterOptions = new JsonWriterOptions
+                {
+                    Indented = false
+                };
+            }))
+        .AddSingleton<IConfigureOptions<LoggerFilterOptions>>(provider =>
+            new ConfigureOptions<LoggerFilterOptions>(options =>
+            {
+                var globalOptions = provider.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
+                var telemetryOptions = provider.GetService<IOptionsMonitor<TelemetryOptions>>()?.CurrentValue;
+
+                options.MinLevel = globalOptions?.DefaultLoggerLevel ?? LogLevel.Information;
+                options.Rules.Add(new LoggerFilterRule(
+                    typeof(ConsoleLoggerProvider).FullName,
+                    categoryName: null,
+                    globalOptions?.DefaultLoggerLogToConsole == false ? LogLevel.None : options.MinLevel,
+                    filter: null));
+
+                if (telemetryOptions is not null)
+                {
+                    options.Rules.Add(new LoggerFilterRule(
+                        typeof(OpenTelemetry.Logs.OpenTelemetryLoggerProvider).FullName,
+                        categoryName: null,
+                        telemetryOptions.LoggingMinimumLevel,
+                        filter: null));
+                }
+            }))
+        .AddSingleton<ILoggerProvider>(provider =>
+        {
+            var options = provider.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
+
+            return options?.DefaultLoggerLogToFile == true
+                ? new JsonFileLoggerProvider(options.DefaultLoggerFileDirectory, options.DefaultLoggerFileName)
+                : NullLoggerProvider.Instance;
+        })
         .AddSingleton<MILogger>(provider =>
             provider.GetRequiredService<MILoggerFactory>().CreateLogger(nameof(IServiceCollectionExtensions)));
 

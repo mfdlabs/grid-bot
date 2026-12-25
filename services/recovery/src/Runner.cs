@@ -1,7 +1,9 @@
 ﻿namespace Grid.Bot;
 
 using System;
+using System.Diagnostics;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -18,6 +20,7 @@ using Discord.WebSocket;
 using Grpc.Net.Client;
 
 using V1;
+using Grid.Logging;
 using Events;
 using Prometheus;
 
@@ -62,14 +65,33 @@ internal static class Runner
             });
 
         services.AddLogging(builder =>
+        {
             builder
                 .SetMinimumLevel(settings.DefaultLoggerLevel)
-                .AddSimpleConsole(options =>
+                .Configure(options => options.ActivityTrackingOptions =
+                    ActivityTrackingOptions.TraceId
+                    | ActivityTrackingOptions.SpanId
+                    | ActivityTrackingOptions.ParentId
+                    | ActivityTrackingOptions.TraceState);
+
+            if (settings.DefaultLoggerLogToConsole)
+            {
+                builder.AddJsonConsole(options =>
                 {
                     options.IncludeScopes = true;
-                    options.SingleLine = true;
                     options.TimestampFormat = "O";
-                }));
+                    options.UseUtcTimestamp = true;
+                    options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
+                });
+            }
+
+            if (settings.DefaultLoggerLogToFile)
+            {
+                builder.AddProvider(new JsonFileLoggerProvider(
+                    settings.DefaultLoggerFileDirectory,
+                    settings.DefaultLoggerFileName));
+            }
+        });
 
         var informationalVersion = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
 
