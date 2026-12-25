@@ -14,12 +14,9 @@ using Discord.Interactions;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using MILogger = Microsoft.Extensions.Logging.ILogger;
 using MILoggerFactory = Microsoft.Extensions.Logging.ILoggerFactory;
-using MILoggerProvider = Microsoft.Extensions.Logging.ILoggerProvider;
-using MsLogLevel = Microsoft.Extensions.Logging.LogLevel;
-
-using Logging;
 
 using Events;
 using Utility;
@@ -38,17 +35,6 @@ using EnvironmentProvider = Grid.Bot.EnvironmentDataProvider;
 /// </summary>
 public static class IServiceCollectionExtensions
 {
-    private static LogLevel ToLegacyLogLevel(MsLogLevel level)
-        => level switch
-        {
-            MsLogLevel.Critical or MsLogLevel.Error => LogLevel.Error,
-            MsLogLevel.Warning => LogLevel.Warning,
-            MsLogLevel.Information => LogLevel.Information,
-            MsLogLevel.Debug => LogLevel.Debug,
-            MsLogLevel.Trace => LogLevel.Verbose,
-            _ => LogLevel.None
-        };
-
     /// <summary>
     /// Add the unified command service to the service collection.
     /// </summary>
@@ -84,22 +70,7 @@ public static class IServiceCollectionExtensions
     /// <returns>The <see cref="IServiceCollection"/>.</returns>
     public static IServiceCollection AddGlobalLogger(this IServiceCollection services)
     {
-        services.AddSingleton<ILogger>(provider =>
-        {
-            var globalOptions = provider
-                .GetRequiredService<IOptionsMonitor<GlobalOptions>>();
-
-            return new Logger(
-                name: globalOptions.CurrentValue.DefaultLoggerName,
-                logLevelGetter: () => ToLegacyLogLevel(globalOptions.CurrentValue.DefaultLoggerLevel),
-                logToConsole: globalOptions.CurrentValue.DefaultLoggerLogToConsole
-            );
-        })
-        .AddLogging(builder =>
-        {
-            builder.Services.AddSingleton<MILoggerProvider>(provider =>
-                new MicrosoftLoggerProvider(provider.GetRequiredService<ILogger>()));
-        })
+        services.AddLogging(builder => builder.AddConsole())
         .AddSingleton<MILogger>(provider =>
             provider.GetRequiredService<MILoggerFactory>().CreateLogger(nameof(IServiceCollectionExtensions)));
 
