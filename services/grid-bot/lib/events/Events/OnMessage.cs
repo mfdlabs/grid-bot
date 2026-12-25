@@ -20,10 +20,11 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Prometheus;
-using Grid.Bot.Metrics;
-using Grid.Bot.Telemetry;
 
+using Metrics;
 using Utility;
+using Telemetry;
+using Observability;
 
 /// <summary>
 /// Event handler for messages.
@@ -63,15 +64,8 @@ public partial class OnMessage(
     // language=regex
     private const string _allowedCommandRegex = @"^[a-zA-Z-_]*$";
 
-    [GeneratedRegex(_allowedCommandRegex, RegexOptions.Singleline)]
-    private static partial Regex GetAllowedCommandRegex();
-
     private readonly IOptionsMonitor<CommandsOptions> _commandsOptions = commandsOptions ?? throw new ArgumentNullException(nameof(commandsOptions));
-
-    private CommandsOptions _commandsSettings => _commandsOptions.CurrentValue;
     private readonly IOptionsMonitor<MaintenanceOptions> _maintenanceOptions = maintenanceOptions ?? throw new ArgumentNullException(nameof(maintenanceOptions));
-
-    private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
 
     private readonly IAdminUtility _adminUtility = adminUtility ?? throw new ArgumentNullException(nameof(adminUtility));
     private readonly IPerUserContextLoggerFactory _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
@@ -84,6 +78,10 @@ public partial class OnMessage(
     private readonly HashSet<string> _commandAliases = []; // Used to filter out commands that are not meant for the bot.
 
     private readonly Counter _totalMessagesProcessed = GridBotMetrics.Messages.Processed;
+
+    private CommandsOptions _commandsSettings => _commandsOptions.CurrentValue;
+    private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
+
 
     /// <summary>
     /// Initialize the event handler.
@@ -126,6 +124,7 @@ public partial class OnMessage(
     /// Invoke the event handler.
     /// </summary>
     /// <param name="rawMessage">The <see cref="SocketMessage"/></param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     public async Task Invoke(SocketMessage rawMessage)
     {
         if (rawMessage is not SocketUserMessage message) return;
@@ -367,6 +366,9 @@ public partial class OnMessage(
         });
     }
 
+    [GeneratedRegex(_allowedCommandRegex, RegexOptions.Singleline)]
+    private static partial Regex GetAllowedCommandRegex();
+
     internal static void LogRejected(
         ILogger logger,
         string commandName,
@@ -376,7 +378,7 @@ public partial class OnMessage(
         string guildId,
         long durationMs)
         => logger.LogWarning(
-            Grid.Bot.Observability.LogEventCatalog.MessageCommandRejected,
+            LogEventCatalog.MessageCommandRejected,
             "Text command rejected {command_name} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms} {rejection_reason}",
             commandName,
             MetricOutcomes.Rejected,
@@ -397,7 +399,7 @@ public partial class OnMessage(
         Exception exception = null)
         => logger.Log(
             LogLevel.Error,
-            Grid.Bot.Observability.LogEventCatalog.MessageCommandFailed,
+            LogEventCatalog.MessageCommandFailed,
             exception,
             "Text command failed {command_name} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
             commandName,
@@ -416,7 +418,7 @@ public partial class OnMessage(
         string guildId,
         long durationMs)
         => logger.LogInformation(
-            Grid.Bot.Observability.LogEventCatalog.MessageCommandCompleted,
+            LogEventCatalog.MessageCommandCompleted,
             "Text command completed {command_name} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
             commandName,
             outcome,

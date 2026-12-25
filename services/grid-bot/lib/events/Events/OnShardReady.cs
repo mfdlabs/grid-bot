@@ -71,12 +71,7 @@ public class OnShardReady(
     private Stopwatch _startupSw;
 
     private readonly IOptionsMonitor<DiscordOptions> _discordOptions = discordOptions ?? throw new ArgumentNullException(nameof(discordOptions));
-
-    private DiscordOptions _discordSettings => _discordOptions.CurrentValue;
     private readonly IOptionsMonitor<MaintenanceOptions> _maintenanceOptions = maintenanceOptions ?? throw new ArgumentNullException(nameof(maintenanceOptions));
-
-    private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
-
     private readonly IDiscordWebhookAlertManager _discordWebhookAlertManager = discordWebhookAlertManager ?? throw new ArgumentNullException(nameof(discordWebhookAlertManager));
     private readonly ILogger<OnShardReady> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly DiscordShardedClient _client = client ?? throw new ArgumentNullException(nameof(client));
@@ -88,6 +83,9 @@ public class OnShardReady(
     private readonly OnInteraction _onInteractionEvent = onInteractionEvent ?? throw new ArgumentNullException(nameof(onInteractionEvent));
     private readonly OnInteractionExecuted _onInteractionExecutedEvent = onInteractionExecutedEvent ?? throw new ArgumentNullException(nameof(onInteractionExecutedEvent));
     private readonly OnCommandExecuted _onCommandExecutedEvent = onCommandExecutedEvent ?? throw new ArgumentNullException(nameof(onCommandExecutedEvent));
+
+    private DiscordOptions _discordSettings => _discordOptions.CurrentValue;
+    private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
 
     private static string GetStatusText(string updateText)
         => string.IsNullOrEmpty(updateText) ? "Maintenance is enabled" : $"Maintenance is enabled: {updateText}";
@@ -105,6 +103,7 @@ public class OnShardReady(
     /// Invoe the event handler.
     /// </summary>
     /// <param name="shard">The client for the shard.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
     public async Task Invoke(DiscordSocketClient shard)
     {
         Interlocked.Increment(ref _shardCount);

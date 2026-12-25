@@ -8,18 +8,19 @@ using System.Threading.Tasks;
 
 using Discord;
 using Discord.WebSocket;
-
 using Discord.Interactions;
 
+#if !DEBUG
 using Microsoft.Extensions.Options;
-
-using Prometheus;
-using Grid.Bot.Metrics;
+#endif
 
 using Microsoft.Extensions.Logging;
 
 using Utility;
-using Extensions;
+using Observability;
+
+#pragma warning disable CS1572 // XML comment has a param tag, but there is no parameter by that name
+#pragma warning disable CS1734 // XML comment has a paramref tag, but there is no parameter by that name
 
 /// <summary>
 /// Invoked when slash commands are executed.
@@ -36,19 +37,28 @@ using Extensions;
 /// - <paramref name="discordRolesOptions"/> cannot be null.
 /// </exception>
 public class OnInteractionExecuted(
+#pragma warning restore CS1734 // XML comment has a paramref tag, but there is no parameter by that name
+#pragma warning restore CS1572 // XML comment has a param tag, but there is no parameter by that name
     ILogger<OnInteractionExecuted> logger,
-    IBacktraceUtility backtraceUtility,
-    IOptionsMonitor<DiscordRolesOptions> discordRolesOptions
+    IBacktraceUtility backtraceUtility
+#if !DEBUG
+    ,IOptionsMonitor<DiscordRolesOptions> discordRolesOptions
+#endif
 )
 {
     private const string UnhandledExceptionOccurredFromCommand = "An error occured with the command:";
 
+#if !DEBUG
     private readonly IOptionsMonitor<DiscordRolesOptions> _discordRolesOptions = discordRolesOptions ?? throw new ArgumentNullException(nameof(discordRolesOptions));
-
-    private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
+#endif
 
     private readonly ILogger<OnInteractionExecuted> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IBacktraceUtility _backtraceUtility = backtraceUtility ?? throw new ArgumentNullException(nameof(backtraceUtility));
+
+
+#if !DEBUG
+    private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
+#endif
 
     /// <summary>
     /// Invoke the handler.
@@ -56,6 +66,7 @@ public class OnInteractionExecuted(
     /// <param name="command">The <see cref="ICommandInfo"/>.</param>
     /// <param name="context">The <see cref="IInteractionContext"/>.</param>
     /// <param name="result">The <see cref="IResult"/>.</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     public async Task Invoke(ICommandInfo command, IInteractionContext context, IResult result)
     {
         if (context.Interaction is not SocketInteraction interaction)
@@ -175,7 +186,7 @@ public class OnInteractionExecuted(
         ulong? guildId)
         => logger.Log(
             level,
-            Grid.Bot.Observability.LogEventCatalog.InteractionExecuted,
+            LogEventCatalog.InteractionExecuted,
             "Interaction command executed {command_name} {command_type} {result} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id}",
             commandName,
             "interaction",
