@@ -2,8 +2,6 @@ namespace Grid.Bot.Eval.Runner.Models;
 
 using Newtonsoft.Json;
 
-using Utility;
-
 /// <summary>
 /// Model for the result of an evaluation.
 /// </summary>
