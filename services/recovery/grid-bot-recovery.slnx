@@ -1,5 +1,4 @@
 <Solution>
-  <Project Path="../../lib/logging/logging/Logging.csproj" />
   <Project Path="src/Grid.Bot.Recovery.csproj">
     <BuildType Solution="Debug|*" Project="debug" />
     <BuildType Solution="Release|*" Project="release" />

@@ -9,7 +9,6 @@
     <Project Path="../../lib/grid/process-management-core/Grid.ProcessManagement.Core.csproj" />
     <Project Path="../../lib/grid/process-management-docker/Grid.ProcessManagement.Docker.csproj" />
     <Project Path="../../lib/grid/process-management/Grid.ProcessManagement.csproj" />
-    <Project Path="../../lib/logging/logging/Logging.csproj" />
   </Folder>
   <Folder Name="/lib/shared/">
     <Project Path="lib/metrics/Grid.Bot.Metrics.csproj" />
