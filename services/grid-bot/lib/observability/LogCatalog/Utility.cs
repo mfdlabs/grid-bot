@@ -5,10 +5,10 @@ using Microsoft.Extensions.Logging;
 
 public static partial class LogEventCatalog
 {
-    /// <summary>Catalog event for <c>ExceptionUpload</c>.</summary>
-    public static readonly EventId ExceptionUpload = new(1400, nameof(ExceptionUpload));
-    /// <summary>Catalog event for <c>LogFileUpload</c>.</summary>
-    public static readonly EventId LogFileUpload = new(1401, nameof(LogFileUpload));
-    /// <summary>Catalog event for <c>LogFileDelete</c>.</summary>
-    public static readonly EventId LogFileDelete = new(1402, nameof(LogFileDelete));
+    /// <summary>An exception upload completed. Attributes: outcome, exception_type.</summary>
+    public static readonly EventId ExceptionUpload = new(1430, nameof(ExceptionUpload));
+    /// <summary>A log file upload completed. Attributes: file_count, delete, outcome, exception_type.</summary>
+    public static readonly EventId LogFileUpload = new(1431, nameof(LogFileUpload));
+    /// <summary>A log file delete completed. Attributes: file_count, delete, outcome, exception_type.</summary>
+    public static readonly EventId LogFileDelete = new(1432, nameof(LogFileDelete));
 }

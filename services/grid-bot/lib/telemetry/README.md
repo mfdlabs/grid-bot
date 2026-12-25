@@ -94,14 +94,14 @@ Event IDs use reserved numeric ranges:
 
 | Range | Domain |
 | --- | --- |
-| `1000-1099` | Log export lifecycle |
-| `1100-1199` | Service lifecycle and configuration |
-| `1200-1299` | Requests and interactions |
-| `1300-1399` | Commands |
-| `1400-1499` | Grid jobs |
-| `1500-1599` | Vault |
-| `1600-1699` | External processes |
-| `1700-1799` | Telemetry health and fallback |
+| `1000-1099` | HTTP and log export lifecycle |
+| `1100-1199` | Legacy commands/interactions and service lifecycle |
+| `1200-1299` | Recovery and requests |
+| `1300-1399` | Commands and scripts |
+| `1400-1499` | Grid jobs and utility operations |
+| `1500-1599` | gRPC and Vault |
+| `1600-1699` | External processes and settings |
+| `1700-1799` | Client settings and telemetry health |
 
 Event IDs are append-only: do not reuse an ID or change the meaning of an
 existing event. Identifiers, message content, credentials, and scripts must

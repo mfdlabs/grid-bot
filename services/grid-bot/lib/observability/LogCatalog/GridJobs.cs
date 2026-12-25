@@ -17,6 +17,6 @@ public static partial class LogEventCatalog
 
     /// <summary>A Grid job failed. Attributes: job_type, exception_type, duration_ms.</summary>
     public static readonly EventId GridJobFailed = new(1403, nameof(GridJobFailed));
-    /// <summary>Catalog event for <c>GridJobClosed</c>.</summary>
-    public static readonly EventId GridJobClosed = new(1201, nameof(GridJobClosed));
+    /// <summary>A Grid job was closed. Attributes: job_id, remove_from_active_jobs, outcome, duration_ms.</summary>
+    public static readonly EventId GridJobClosed = new(1404, nameof(GridJobClosed));
 }

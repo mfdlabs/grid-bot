@@ -9,10 +9,10 @@ public static partial class LogEventCatalog
     /// Emitted when OTLP log export is enabled.
     /// Attributes: endpoint, protocol, minimum_level, session_id.
     /// </summary>
-    public static readonly EventId LogExportEnabled = new(1000, nameof(LogExportEnabled));
+    public static readonly EventId LogExportEnabled = new(1003, nameof(LogExportEnabled));
 
     /// <summary>
     /// Emitted when OTLP log export is disabled.
     /// </summary>
-    public static readonly EventId LogExportDisabled = new(1001, nameof(LogExportDisabled));
+    public static readonly EventId LogExportDisabled = new(1004, nameof(LogExportDisabled));
 }

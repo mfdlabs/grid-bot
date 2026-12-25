@@ -25,6 +25,6 @@ public static partial class LogEventCatalog
     public static readonly EventId MessageCommandFailed = new(1103, nameof(MessageCommandFailed));
     /// <summary>Catalog event for <c>MessageCommandCompleted</c>.</summary>
     public static readonly EventId MessageCommandCompleted = new(1104, nameof(MessageCommandCompleted));
-    /// <summary>Catalog event for <c>MessageCommandRejected</c>.</summary>
-    public static readonly EventId MessageCommandRejected = new(1102, nameof(MessageCommandRejected));
+    /// <summary>A message command was rejected. Attributes: command, rejection_reason, duration_ms.</summary>
+    public static readonly EventId MessageCommandRejected = new(1194, nameof(MessageCommandRejected));
 }

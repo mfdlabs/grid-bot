@@ -8,18 +8,18 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 public static partial class LogEventCatalog
 {
-    /// <summary>Catalog event for <c>ClientSettingsRefreshRequested</c>.</summary>
+    /// <summary>A client-settings refresh was requested. Attributes: from_vault, application_count.</summary>
     public static readonly EventId ClientSettingsRefreshRequested = new(1700, nameof(ClientSettingsRefreshRequested));
-    /// <summary>Catalog event for <c>ClientSettingsRefreshStarted</c>.</summary>
+    /// <summary>A client-settings refresh started. Attributes: from_vault.</summary>
     public static readonly EventId ClientSettingsRefreshStarted = new(1701, nameof(ClientSettingsRefreshStarted));
-    /// <summary>Catalog event for <c>ClientSettingsRefreshCompleted</c>.</summary>
+    /// <summary>A client-settings refresh completed. Attributes: setting_count, duration_ms, outcome.</summary>
     public static readonly EventId ClientSettingsRefreshCompleted = new(1702, nameof(ClientSettingsRefreshCompleted));
-    /// <summary>Catalog event for <c>ClientSettingsRefreshFailed</c>.</summary>
+    /// <summary>A client-settings refresh failed. Attributes: duration_ms, exception_type.</summary>
     public static readonly EventId ClientSettingsRefreshFailed = new(1703, nameof(ClientSettingsRefreshFailed));
-    /// <summary>Catalog event for <c>ClientSettingsWriteCompleted</c>.</summary>
+    /// <summary>A client-settings write completed. Attributes: application, setting_count.</summary>
     public static readonly EventId ClientSettingsWriteCompleted = new(1704, nameof(ClientSettingsWriteCompleted));
-    /// <summary>Catalog event for <c>ClientSettingsWriteFailed</c>.</summary>
+    /// <summary>A client-settings write failed. Attributes: application, setting_count, exception_type.</summary>
     public static readonly EventId ClientSettingsWriteFailed = new(1705, nameof(ClientSettingsWriteFailed));
-    /// <summary>Catalog event for <c>ClientSettingsValueUpdate</c>.</summary>
+    /// <summary>A client setting value changed. Attributes: application, setting, setting_type, source.</summary>
     public static readonly EventId ClientSettingsValueUpdate = new(1706, nameof(ClientSettingsValueUpdate));
 }
