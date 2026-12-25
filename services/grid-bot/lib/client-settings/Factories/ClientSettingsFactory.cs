@@ -3,9 +3,9 @@ namespace Grid.Bot.ClientSettings;
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Diagnostics;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -13,15 +13,15 @@ using System.Collections.Generic;
 using VaultSharp;
 using VaultSharp.Core;
 
-using Prometheus;
-using Grid.Bot.Metrics;
-using Grid.Bot.Telemetry;
-
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 
-using Internal;
+using Prometheus;
 
+using Grid.Bot.Metrics;
+using Grid.Bot.Telemetry;
+
+using Internal;
 
 // Simplify these long ass types
 using Secrets = System.Collections.Generic.IDictionary<string, object>;
@@ -34,13 +34,11 @@ using CachedValues = Internal.RefreshAhead<System.Collections.Generic.IDictionar
 /// <seealso cref="IClientSettingsFactory" />
 public class ClientSettingsFactory : IClientSettingsFactory
 {
-
-
     private const string _metadataJsonKeyPrefix = "$$";
 
     private readonly IOptionsMonitor<ClientSettingsOptions> _options;
     private readonly IVaultClient _client;
-    private readonly Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> _structuredLogger;
+    private readonly ILogger<ClientSettingsFactory> _structuredLogger;
     private readonly LazyWithRetry<CachedValues> _settingsCacheRefreshAhead;
 
     private static readonly Type[] _supportedTypes = [typeof(string), typeof(bool), typeof(int), typeof(long)];
@@ -55,6 +53,27 @@ public class ClientSettingsFactory : IClientSettingsFactory
     private readonly ReaderWriterLockSlim _settingsCacheLock = new();
 
     private ClientSettingsOptions _settings => _options.CurrentValue;
+
+
+    /// <inheritdoc cref="IClientSettingsFactory.RawSettings"/>
+    public IDictionary<string, Secrets> RawSettings
+    {
+        get
+        {
+            _settingsCacheLock.EnterReadLock();
+
+            _settingsReadCounter.WithLabels("all").Inc();
+
+            try
+            {
+                return _settingsCacheRefreshAhead.LazyValue.Value;
+            }
+            finally
+            {
+                _settingsCacheLock.ExitReadLock();
+            }
+        }
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ClientSettingsFactory"/>
@@ -75,7 +94,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
     public ClientSettingsFactory(
       IVaultClient client,
       IOptionsMonitor<ClientSettingsOptions> options,
-      Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> structuredLogger
+      ILogger<ClientSettingsFactory> structuredLogger
     )
     {
         _client = client;
@@ -365,26 +384,6 @@ public class ClientSettingsFactory : IClientSettingsFactory
         }
 
         return newMap;
-    }
-
-    /// <inheritdoc cref="IClientSettingsFactory.RawSettings"/>
-    public IDictionary<string, Secrets> RawSettings
-    {
-        get
-        {
-            _settingsCacheLock.EnterReadLock();
-
-            _settingsReadCounter.WithLabels("all").Inc();
-
-            try
-            {
-                return _settingsCacheRefreshAhead.LazyValue.Value;
-            }
-            finally
-            {
-                _settingsCacheLock.ExitReadLock();
-            }
-        }
     }
 
     /// <inheritdoc cref="IClientSettingsFactory.Refresh"/>
