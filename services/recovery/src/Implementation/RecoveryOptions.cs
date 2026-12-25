@@ -46,6 +46,11 @@ public class RecoveryOptions
     public LogLevel DefaultLoggerLevel { get; set; } = LogLevel.Information;
 
     /// <summary>
+    /// Gets or sets the minimum level for console output. When unset, <see cref="DefaultLoggerLevel"/> is used.
+    /// </summary>
+    public LogLevel? DefaultLoggerConsoleLevel { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether recovery logs are written to the console.
     /// </summary>
     public bool DefaultLoggerLogToConsole { get; set; } = true;
@@ -54,6 +59,11 @@ public class RecoveryOptions
     /// Gets or sets a value indicating whether recovery logs are written to a JSON file.
     /// </summary>
     public bool DefaultLoggerLogToFile { get; set; }
+
+    /// <summary>
+    /// Gets or sets the minimum level for file output. When unset, <see cref="DefaultLoggerLevel"/> is used.
+    /// </summary>
+    public LogLevel? DefaultLoggerFileLevel { get; set; }
 
     /// <summary>
     /// Gets or sets the directory for the optional recovery log file.

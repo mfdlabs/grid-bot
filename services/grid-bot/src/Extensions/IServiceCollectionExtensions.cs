@@ -98,11 +98,21 @@ public static class IServiceCollectionExtensions
                 var globalOptions = provider.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
                 var telemetryOptions = provider.GetService<IOptionsMonitor<TelemetryOptions>>()?.CurrentValue;
 
-                options.MinLevel = globalOptions?.DefaultLoggerLevel ?? LogLevel.Information;
+                var defaultLevel = globalOptions?.DefaultLoggerLevel ?? LogLevel.Information;
+
+                options.MinLevel = LogLevel.Trace;
                 options.Rules.Add(new LoggerFilterRule(
                     typeof(ConsoleLoggerProvider).FullName,
                     categoryName: null,
-                    globalOptions?.DefaultLoggerLogToConsole == false ? LogLevel.None : options.MinLevel,
+                    globalOptions?.DefaultLoggerLogToConsole == false
+                        ? LogLevel.None
+                        : globalOptions?.DefaultLoggerConsoleLevel ?? defaultLevel,
+                    filter: null));
+
+                options.Rules.Add(new LoggerFilterRule(
+                    typeof(JsonFileLoggerProvider).FullName,
+                    categoryName: null,
+                    globalOptions?.DefaultLoggerFileLevel ?? defaultLevel,
                     filter: null));
 
                 if (telemetryOptions is not null)

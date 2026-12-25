@@ -86,7 +86,9 @@ section:
 | Setting | Default | Description |
 | --- | --- | --- |
 | `DefaultLoggerLogToConsole` | `true` | Writes JSON logs to standard output. Set to `false` for services that rely exclusively on OTLP or file output. |
+| `DefaultLoggerConsoleLevel` | unset | Minimum console level; falls back to `DefaultLoggerLevel`. |
 | `DefaultLoggerLogToFile` | `false` | Writes JSON lines to a local file. |
+| `DefaultLoggerFileLevel` | unset | Minimum file level; falls back to `DefaultLoggerLevel`. |
 | `DefaultLoggerFileDirectory` | `${TEMP}/mfdlabs/logs` | Directory for the optional file sink; `DEFAULT_LOG_FILE_DIRECTORY` is used as the default when set. |
 | `DefaultLoggerFileName` | `grid-bot.log` | File name for the optional file sink. |
 

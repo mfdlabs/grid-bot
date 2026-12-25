@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -84,6 +85,11 @@ public static class IServiceProviderExtensions
                 options.UseUtcTimestamp = true;
                 options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
             });
+            var consoleLevel = globalOptions?.DefaultLoggerConsoleLevel
+                ?? globalOptions?.DefaultLoggerLevel
+                ?? LogLevel.Information;
+            builder.Logging.AddFilter<ConsoleLoggerProvider>(
+                (_, level) => level >= consoleLevel);
         }
 
         if (globalOptions?.DefaultLoggerLogToFile == true)
@@ -91,6 +97,9 @@ public static class IServiceProviderExtensions
             builder.Logging.AddProvider(new JsonFileLoggerProvider(
                 globalOptions.DefaultLoggerFileDirectory,
                 globalOptions.DefaultLoggerFileName));
+            var fileLevel = globalOptions.DefaultLoggerFileLevel ?? globalOptions.DefaultLoggerLevel;
+            builder.Logging.AddFilter<JsonFileLoggerProvider>(
+                (_, level) => level >= fileLevel);
         }
 
         StructuredLogger structuredLogger = null;

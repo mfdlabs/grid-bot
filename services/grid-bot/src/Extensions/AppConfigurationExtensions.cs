@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 using VaultSharp;
 
@@ -64,6 +65,7 @@ public static class AppConfigurationExtensions
                     | ActivityTrackingOptions.SpanId
                     | ActivityTrackingOptions.ParentId
                     | ActivityTrackingOptions.TraceState);
+                logging.SetMinimumLevel(LogLevel.Trace);
 
                 if (bootstrapOptions.DefaultLoggerLogToConsole)
                 {
@@ -74,6 +76,9 @@ public static class AppConfigurationExtensions
                         options.UseUtcTimestamp = true;
                         options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
                     });
+                    var consoleLevel = bootstrapOptions.DefaultLoggerConsoleLevel ?? bootstrapOptions.DefaultLoggerLevel;
+                    logging.AddFilter<ConsoleLoggerProvider>(
+                        (_, level) => level >= consoleLevel);
                 }
 
                 if (bootstrapOptions.DefaultLoggerLogToFile)
@@ -81,6 +86,9 @@ public static class AppConfigurationExtensions
                     logging.AddProvider(new JsonFileLoggerProvider(
                         bootstrapOptions.DefaultLoggerFileDirectory,
                         bootstrapOptions.DefaultLoggerFileName));
+                    var fileLevel = bootstrapOptions.DefaultLoggerFileLevel ?? bootstrapOptions.DefaultLoggerLevel;
+                    logging.AddFilter<JsonFileLoggerProvider>(
+                        (_, level) => level >= fileLevel);
                 }
             });
             var bootstrapLogger = bootstrapLoggerFactory.CreateLogger<VaultFactory>();

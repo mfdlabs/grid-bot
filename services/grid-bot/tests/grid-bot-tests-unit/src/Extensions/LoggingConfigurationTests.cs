@@ -122,6 +122,8 @@ public sealed class LoggingConfigurationTests
             {
                 options.DefaultLoggerLogToConsole = false;
                 options.DefaultLoggerLogToFile = true;
+                options.DefaultLoggerLevel = LogLevel.Trace;
+                options.DefaultLoggerFileLevel = LogLevel.Error;
                 options.DefaultLoggerFileDirectory = directory;
                 options.DefaultLoggerFileName = fileName;
             });
@@ -129,13 +131,15 @@ public sealed class LoggingConfigurationTests
 
             using (var provider = services.BuildServiceProvider())
             {
-                provider.GetRequiredService<ILogger<LoggingConfigurationTests>>()
-                    .LogInformation("File-only {item_count}", 1);
+                var logger = provider.GetRequiredService<ILogger<LoggingConfigurationTests>>();
+                logger.LogInformation("Filtered {item_count}", 1);
+                logger.LogError("File-only {item_count}", 1);
             }
 
             var path = JsonFileLoggerProvider.GetPath(directory, fileName);
             Assert.True(File.Exists(path));
             Assert.Contains("File-only 1", File.ReadAllText(path), StringComparison.Ordinal);
+            Assert.DoesNotContain("Filtered 1", File.ReadAllText(path), StringComparison.Ordinal);
             Assert.Empty(output.ToString());
         }
         finally

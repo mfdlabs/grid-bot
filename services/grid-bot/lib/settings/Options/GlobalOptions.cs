@@ -31,6 +31,11 @@ public class GlobalOptions
     public LogLevel DefaultLoggerLevel { get; set; } = LogLevel.Information;
 
     /// <summary>
+    /// Gets or sets the minimum level for console output. When unset, <see cref="DefaultLoggerLevel"/> is used.
+    /// </summary>
+    public LogLevel? DefaultLoggerConsoleLevel { get; set; }
+
+    /// <summary>
     /// Gets or sets the address for the metrics server.
     /// </summary>
     public string MetricsBindAddress { get; set; } = "http://+:8081/";
@@ -44,6 +49,11 @@ public class GlobalOptions
     /// Gets or sets a value indicating whether the default logger writes JSON lines to a file.
     /// </summary>
     public bool DefaultLoggerLogToFile { get; set; }
+
+    /// <summary>
+    /// Gets or sets the minimum level for file output. When unset, <see cref="DefaultLoggerLevel"/> is used.
+    /// </summary>
+    public LogLevel? DefaultLoggerFileLevel { get; set; }
 
     /// <summary>
     /// Gets or sets the directory for the optional default log file.

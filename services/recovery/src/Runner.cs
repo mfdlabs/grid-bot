@@ -13,6 +13,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 using Discord;
 using Discord.WebSocket;
@@ -67,7 +68,7 @@ internal static class Runner
         services.AddLogging(builder =>
         {
             builder
-                .SetMinimumLevel(settings.DefaultLoggerLevel)
+                .SetMinimumLevel(LogLevel.Trace)
                 .Configure(options => options.ActivityTrackingOptions =
                     ActivityTrackingOptions.TraceId
                     | ActivityTrackingOptions.SpanId
@@ -83,6 +84,9 @@ internal static class Runner
                     options.UseUtcTimestamp = true;
                     options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
                 });
+                var consoleLevel = settings.DefaultLoggerConsoleLevel ?? settings.DefaultLoggerLevel;
+                builder.AddFilter<ConsoleLoggerProvider>(
+                    (_, level) => level >= consoleLevel);
             }
 
             if (settings.DefaultLoggerLogToFile)
@@ -90,6 +94,9 @@ internal static class Runner
                 builder.AddProvider(new JsonFileLoggerProvider(
                     settings.DefaultLoggerFileDirectory,
                     settings.DefaultLoggerFileName));
+                var fileLevel = settings.DefaultLoggerFileLevel ?? settings.DefaultLoggerLevel;
+                builder.AddFilter<JsonFileLoggerProvider>(
+                    (_, level) => level >= fileLevel);
             }
         });
 
