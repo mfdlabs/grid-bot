@@ -2,12 +2,11 @@
 
 using System;
 using System.Linq;
-using System.Threading;
 using System.Diagnostics;
 using System.Net.NetworkInformation;
 
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Caching.Memory;
 
 /// <inheritdoc cref="IPortAllocator"/>
 public class PortAllocator : IPortAllocator

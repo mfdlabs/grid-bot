@@ -1,6 +1,7 @@
 ﻿namespace Grid;
 
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 
 using Client;
@@ -100,7 +101,7 @@ public static class Lua
             case uint _:
             case ulong _:
                 luaValue.type = LuaType.LUA_TNUMBER;
-                luaValue.value = value.ToString();
+                luaValue.value = Convert.ToString(value, CultureInfo.InvariantCulture);
 
                 break;
             case string _:
@@ -143,7 +144,7 @@ public static class Lua
         => luaValue.type switch
         {
             LuaType.LUA_TBOOLEAN => Convert.ToBoolean(luaValue.value),
-            LuaType.LUA_TNUMBER => Convert.ToDouble(luaValue.value),
+            LuaType.LUA_TNUMBER => Convert.ToDouble(luaValue.value, CultureInfo.InvariantCulture),
             LuaType.LUA_TSTRING => luaValue.value,
             LuaType.LUA_TTABLE => luaValue.table.GetValues(),
             _ => null,

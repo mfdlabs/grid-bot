@@ -31,7 +31,7 @@ public interface IRawGridServerProcess : IDisposable
     /// </summary>
     bool IsDisposed { get; }
 
-    /// <inheritdoc cref="Process.Kill"/>
+    /// <inheritdoc cref="Process.Kill()"/>
     void Kill();
 
     /// <summary>

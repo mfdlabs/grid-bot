@@ -4,13 +4,14 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Versioning;
 using System.Runtime.InteropServices;
+
+using Microsoft.Extensions.Logging;
 
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.SystemInformation;
-
-using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Model for server info.
@@ -71,7 +72,7 @@ public class ServerInfo : IServerInfo
     {
         try
         {
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return Environment.OSVersion.Version.ToString();
+            if (OperatingSystem.IsWindowsVersionAtLeast(5, 1, 2600)) return Environment.OSVersion.Version.ToString();
 
             return File.ReadAllText("/proc/version").Split(' ')[2];
         }
@@ -104,18 +105,19 @@ public class ServerInfo : IServerInfo
     /// <returns>The physical core count of the server.</returns>
     public static int GetPhysicalCoreCount(ILogger logger = null)
     {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return GetPhysicalCoreCountWindows(logger);
+        if (OperatingSystem.IsWindowsVersionAtLeast(6, 1)) return GetPhysicalCoreCountWindows(logger);
 
         return GetPhysicalCoreCountLinux(logger);
     }
 
     private static float ExtractMemInfoValue(string metric, ILogger logger)
     {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return ExtractMemInfoValueWindows(metric, logger);
+        if (OperatingSystem.IsWindowsVersionAtLeast(5, 1, 2600)) return ExtractMemInfoValueWindows(metric, logger);
 
         return ExtractMemInfoValueLinux(metric, logger);
     }
 
+    [SupportedOSPlatform("Windows5.1.2600")]
     private static unsafe float ExtractMemInfoValueWindows(string metric, ILogger logger)
     {
         try
@@ -167,6 +169,7 @@ public class ServerInfo : IServerInfo
         }
     }
 
+    [SupportedOSPlatform("Windows6.1")]
     private static unsafe int GetPhysicalCoreCountWindows(ILogger logger)
     {
         uint bufferLength = 0;

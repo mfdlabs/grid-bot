@@ -1,9 +1,8 @@
 ﻿namespace Grid.ProcessManagement;
 
-using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 
 using Core;
-using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Represents the <see cref="IUnmanagedGridServerInstance"/> implementation for Grid Server Docker containers.
@@ -35,6 +34,13 @@ public sealed class UnmanagedGridServerProcess : IUnmanagedGridServerInstance
     /// <inheritdoc cref="IUnmanagedGridServerInstance.Kill"/>
     public void Kill()
     {
+        _Logger?.LogInformation(
+            "Killing unmanaged grid server process; process_id={process_id}",
+            Process.RawProcess.Id);
+        _Logger?.LogDebug(
+            "Attempting to kill unmanaged grid server process; process_id={process_id}",
+            Process.RawProcess.Id);
+
         Process.Kill();
     }
 }

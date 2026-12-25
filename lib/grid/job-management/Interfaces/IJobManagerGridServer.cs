@@ -127,7 +127,7 @@ public interface IJobManagerGridServer
     /// <summary>
     /// Gets the unexpectedly closed game jobs.
     /// </summary>
-    /// <returns></returns>
+    /// <returns>A collection of unexpectedly closed game jobs.</returns>
     IReadOnlyCollection<GameJob> GetUnexpectedExitGameJobs();
 
     /// <summary>

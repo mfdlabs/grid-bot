@@ -5,10 +5,9 @@ using System.Runtime.InteropServices;
 
 using Microsoft.Extensions.Logging;
 
-using Microsoft.Extensions.Logging;
 using ClientSettings.Client;
-using PortManagement;
 
+using PortManagement;
 using ProcessManagement;
 using ProcessManagement.Core;
 using ProcessManagement.Docker;

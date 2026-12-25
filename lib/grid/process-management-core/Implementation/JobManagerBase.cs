@@ -33,6 +33,20 @@ public abstract class JobManagerBase
     private static readonly TimeSpan _InitialGridServerApplicationSettingsFetchSleepIntervalBase = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan _InitialGridServerApplicationSettingsFetchSleepIntervalMax = TimeSpan.FromSeconds(15);
 
+    private readonly TimeSpan _ClearExpiredJobsInterval = TimeSpan.FromSeconds(3);
+    private readonly object _ResourceLock = new();
+    private readonly object _PopulateGridServerLock = new();
+
+    private readonly IJobManagerSettings _Settings;
+    private readonly IClientSettingsClient _ClientSettingsClient;
+    private readonly ISettingsFileWriter _SettingsFileWriter;
+
+    private bool _IsRunning;
+    private DateTime _LastSuccessfulGridServerApplicationSettingsFetchTime;
+
+    private volatile int _PopulateThreadsWorking;
+    private volatile bool _LastInstanceCreationFailed;
+
     /// <summary>
     /// The resource allocation tracker.
     /// </summary>
@@ -52,14 +66,6 @@ public abstract class JobManagerBase
     /// The port finder.
     /// </summary>
     protected readonly IPortAllocator PortAllocator;
-
-    private readonly TimeSpan _ClearExpiredJobsInterval = TimeSpan.FromSeconds(3);
-    private readonly object _ResourceLock = new();
-    private readonly object _PopulateGridServerLock = new();
-
-    private readonly IJobManagerSettings _Settings;
-    private readonly IClientSettingsClient _ClientSettingsClient;
-    private readonly ISettingsFileWriter _SettingsFileWriter;
 
     /// <summary>
     /// The Grid Server version.
@@ -81,11 +87,6 @@ public abstract class JobManagerBase
     /// </summary>
     protected BlockingCollection<IGridServerInstance> ReadyInstances = new(new ConcurrentStack<IGridServerInstance>());
 
-    private bool _IsRunning;
-    private DateTime _LastSuccessfulGridServerApplicationSettingsFetchTime;
-
-    private volatile int _PopulateThreadsWorking;
-    private volatile bool _LastInstanceCreationFailed;
 
     /// <summary>
     /// Constructs a new instance of <see cref="JobManagerBase"/>
@@ -197,7 +198,7 @@ public abstract class JobManagerBase
     /// </summary>
     public void Start()
     {
-        Logger.Information("Starting JobManager using Grid.ProcessManagement.Core");
+        Logger.LogInformation("Starting JobManager using Grid.ProcessManagement.Core");
 
         _IsRunning = true;
 
@@ -221,7 +222,7 @@ public abstract class JobManagerBase
     /// </summary>
     public void Stop()
     {
-        Logger.Information("Stopping JobManager using Grid.ProcessManagement.Core");
+        Logger.LogInformation("Stopping JobManager using Grid.ProcessManagement.Core");
 
         _IsRunning = false;
     }
@@ -305,7 +306,7 @@ public abstract class JobManagerBase
         bool addToActiveJobs = true
     )
     {
-        Logger.Information("NewJob. {0}, expirationInSeconds = {1}, total active jobs = {2}", job, expirationInSeconds, ActiveJobs.Count);
+        Logger.LogInformation("NewJob. {job}, expirationInSeconds = {expiration_in_seconds}, total active jobs = {jobs}", job, expirationInSeconds, ActiveJobs.Count);
 
         if (ActiveJobs.ContainsKey(job)) throw new Exception(string.Format("Cannot create a new job, since {0} already exists", job));
 
@@ -328,14 +329,14 @@ public abstract class JobManagerBase
     /// </exception>
     public GridServerServiceSoap GetJob(IJob job)
     {
-        Logger.Debug("GetJob. {0}, total active jobs = {1}", job, ActiveJobs.Count);
+        Logger.LogDebug("GetJob. {job}, total active jobs = {active_jobs}", job, ActiveJobs.Count);
 
         if (!ActiveJobs.TryGetValue(job, out var instance))
             throw new Exception(string.Format("Job not found. {0}", job));
 
         if (instance.HasExited)
         {
-            Logger.Warning("GetJob. The instance for {0} has exited.", job);
+            Logger.LogWarning("GetJob. The instance for {job} has exited.", job);
 
             OnGetJobInstanceHasExited();
             ActiveJobs.TryRemove(job, out _);
@@ -343,8 +344,8 @@ public abstract class JobManagerBase
             throw new Exception(string.Format("Job found but the instance has already exited. {0}", job));
         }
 
-        Logger.Debug(
-            "GetJob. Found active job with {0}, GridServerVersion = {1}",
+        Logger.LogDebug(
+            "GetJob. Found active job with {job}, GridServerVersion = {version}",
             job,
             instance.Version
         );
@@ -359,7 +360,7 @@ public abstract class JobManagerBase
     /// <param name="attemptToRecycle">Attempt a GC.</param>
     public void CloseJob(IJob job, bool attemptToRecycle)
     {
-        Logger.Information("CloseJob. {0}", job);
+        Logger.LogInformation("CloseJob. {job}", job);
 
         DoCloseJob(job, attemptToRecycle);
     }
@@ -385,7 +386,7 @@ public abstract class JobManagerBase
     /// <summary>
     /// Gets the unexpectedly closed game jobs.
     /// </summary>
-    /// <returns></returns>
+    /// <returns>The unexpectedly closed game jobs.</returns>
     public IReadOnlyCollection<GameJob> GetUnexpectedExitGameJobs() => FindAndCloseExitedInstances();
 
     /// <summary>
@@ -435,7 +436,7 @@ public abstract class JobManagerBase
     /// </summary>
     /// <param name="newGridServerVersion">The new version.</param>
     /// <param name="isStartup">If the change was at startup.</param>
-    /// <returns></returns>
+    /// <returns>[true] if the version change was handled successfully, otherwise [false].</returns>
     protected abstract bool OnGridServerVersionChange(string newGridServerVersion, bool isStartup);
 
     /// <summary>
@@ -492,26 +493,26 @@ public abstract class JobManagerBase
         if (!ActiveJobs.TryRemove(job, out var instance))
             return;
 
-        Logger.Information("DoCloseJob. Removed {0} from active jobs.", job);
+        Logger.LogInformation("DoCloseJob. Removed {job} from active jobs.", job);
 
         if (attemptToRecycle && !instance.HasExited)
         {
             ++instance.UseCount;
-            Logger.Information("DoCloseJob. Attempting to recycle instance. UseCount: {0}, Version: {1}, Instance ID: {2}", instance.UseCount, instance.Version, instance.Id);
+            Logger.LogInformation("DoCloseJob. Attempting to recycle instance. UseCount: {use_count}, Version: {version}, Instance ID: {id}", instance.UseCount, instance.Version, instance.Id);
 
             if (instance.UseCount < _Settings.MaxInstanceReuses)
             {
                 if (instance.Version == GridServerVersion)
                 {
-                    Logger.Information("DoCloseJob. Recycling instance. UseCount: {0}, Version: {1}, Instance ID: {2}", instance.UseCount, instance.Version, instance.Id);
+                    Logger.LogInformation("DoCloseJob. Recycling instance. UseCount: {use_count}, Version: {version}, Instance ID: {id}", instance.UseCount, instance.Version, instance.Id);
 
                     ReadyInstances.Add(instance);
 
                     return;
                 }
 
-                Logger.Information(
-                    "DoCloseJob. Did not recycle instance - version out of date. CurrentVersion: {0}. Current ApplicationName: {1}. UseCount: {2}, Instance Version: {3}, Instance ID: {4}",
+                Logger.LogInformation(
+                    "DoCloseJob. Did not recycle instance - version out of date. CurrentVersion: {current_version}. Current ApplicationName: {application_name}. UseCount: {use_count}, Instance Version: {version}, Instance ID: {id}",
                     GridServerVersion,
                     ApplicationName,
                     instance.UseCount,
@@ -523,7 +524,7 @@ public abstract class JobManagerBase
 
         instance.Dispose();
 
-        Logger.Information("DoCloseJob. Killed instance. Ready instance count = {0}, total active jobs = {1}", ReadyInstances.Count, ActiveJobs.Count);
+        Logger.LogInformation("DoCloseJob. Killed instance. Ready instance count = {ready_instances}, total active jobs = {total_active}", ReadyInstances.Count, ActiveJobs.Count);
     }
 
     private void CheckGridServerVersion()
@@ -538,7 +539,7 @@ public abstract class JobManagerBase
             }
             catch (Exception ex)
             {
-                Logger.Error("CheckGridServerVersion. Error in ReadGridServerLocation. Exception: {0}", ex);
+                Logger.LogError(ex, "CheckGridServerVersion. Error in ReadGridServerLocation.");
             }
         }
     }
@@ -548,11 +549,11 @@ public abstract class JobManagerBase
         var newValue = GetLatestGridServerVersion();
         if (GridServerVersion == newValue) return;
 
-        Logger.Information("ReadGridServerLocation. GridServer version changed or loaded for the first time. GridServer version = {0}", newValue);
+        Logger.LogInformation("ReadGridServerLocation. GridServer version changed or loaded for the first time. GridServer version = {version}", newValue);
 
         if (OnGridServerVersionChange(newValue, isStartup))
         {
-            Logger.Information("ReadGridServerLocation. Successfully changed GridServer version. GridServer version = {0}", newValue);
+            Logger.LogInformation("ReadGridServerLocation. Successfully changed GridServer version. GridServer version = {version}", newValue);
 
             GridServerVersion = newValue;
             KillOutOfDateReadyInstances();
@@ -560,8 +561,8 @@ public abstract class JobManagerBase
             return;
         }
 
-        Logger.Warning(
-            "ReadGridServerLocation. Failed to change GridServer version. Failed GridServer Version = {0}. Current GridServer Version = {1}",
+        Logger.LogWarning(
+            "ReadGridServerLocation. Failed to change GridServer version. Failed GridServer Version = {version}. Current GridServer Version = {current_version}",
             newValue,
             GridServerVersion
         );
@@ -577,7 +578,7 @@ public abstract class JobManagerBase
         {
             if (readyInstance.Version == GridServerVersion)
             {
-                Logger.Information("KillOldVersionsOfReadyInstances. Found a ready instance with the current version. Exiting loop.");
+                Logger.LogInformation("KillOldVersionsOfReadyInstances. Found a ready instance with the current version. Exiting loop.");
 
                 ReadyInstances.Add(readyInstance);
 
@@ -586,8 +587,8 @@ public abstract class JobManagerBase
 
             try
             {
-                Logger.Information(
-                    "KillOldVersionsOfReadyInstances. Killed a ready instance with version: {0}",
+                Logger.LogInformation(
+                    "KillOldVersionsOfReadyInstances. Killed a ready instance with version: {version}",
                     readyInstance.Version
                 );
 
@@ -597,7 +598,7 @@ public abstract class JobManagerBase
             }
             catch (Exception ex)
             {
-                Logger.Error("KillOldVersionsOfReadyInstances. Failed to kill a ready instance. Exception: {0}", ex);
+                Logger.LogError(ex, "KillOldVersionsOfReadyInstances. Failed to kill a ready instance.");
 
                 continue;
             }
@@ -606,7 +607,7 @@ public abstract class JobManagerBase
 
     private bool UpdateGridServerApplicationSettingsWithRetries(string applicationName, string bucketName, byte maxAttempts)
     {
-        Logger.Information("UpdateGridServerApplicationSettingsWithRetries. Fetching Grid Server application settings with {0} retries.", maxAttempts);
+        Logger.LogInformation("UpdateGridServerApplicationSettingsWithRetries. Fetching Grid Server application settings with {max_attempts} retries.", maxAttempts);
 
         var didUpdate = UpdateGridServerApplicationSettings(applicationName, bucketName);
         for (byte index = 1; !didUpdate && index <= maxAttempts; didUpdate = UpdateGridServerApplicationSettings(applicationName, bucketName))
@@ -619,8 +620,8 @@ public abstract class JobManagerBase
                 Jitter.Equal
             );
 
-            Logger.Warning(
-                "UpdateGridServerApplicationSettingsWithRetries. Failed to update Grid Server Application Settings. ApplicationName: {0}. BucketName: {1}. Sleeping for {2} seconds",
+            Logger.LogWarning(
+                "UpdateGridServerApplicationSettingsWithRetries. Failed to update Grid Server Application Settings. ApplicationName: {application_name}. BucketName: {bucket_name}. Sleeping for {sleep_seconds} seconds",
                 applicationName,
                 bucketName,
                 sleepInterval.TotalSeconds
@@ -645,7 +646,7 @@ public abstract class JobManagerBase
             }
             catch (Exception ex)
             {
-                Logger.Error("Error in CheckRccApplicationSettings. Exception: {0}", ex);
+                Logger.LogError(ex, "Error in CheckRccApplicationSettings.");
             }
         }
     }
@@ -658,23 +659,23 @@ public abstract class JobManagerBase
         if (ApplicationName != newApplicationName || BucketName != newBucketName)
         {
             if (ApplicationName != newApplicationName)
-                Logger.Information(
-                    "ReadGridServerApplicationName. Grid Server ApplicationName changed or loaded for the first time. ApplicationName = {0}. Old Value = {1}.",
+                Logger.LogInformation(
+                    "ReadGridServerApplicationName. Grid Server ApplicationName changed or loaded for the first time. ApplicationName = {application_name}. Old Value = {old_application_name}.",
                     newApplicationName,
                     ApplicationName
                 );
 
             if (BucketName != newBucketName)
-                Logger.Information(
-                    "ReadGridServerApplicationName. Grid Server BucketName changed or loaded for the first time. BucketName = {0}. Old Value = {1}.",
+                Logger.LogInformation(
+                    "ReadGridServerApplicationName. Grid Server BucketName changed or loaded for the first time. BucketName = {bucket_name}. Old Value = {old_bucket_name}.",
                     newBucketName,
                     BucketName
                 );
 
             if (UpdateGridServerApplicationSettingsWithRetries(newApplicationName, newBucketName, 10))
             {
-                Logger.Information(
-                    "ReadGridServerApplicationName. Successfully changed Grid Server ApplicationName. ApplicationName = {0}, Old ApplicationName Value = {1}, BucketName = {2}, Old BucketName Value = {3}",
+                Logger.LogInformation(
+                    "ReadGridServerApplicationName. Successfully changed Grid Server ApplicationName. ApplicationName = {application_name}, Old ApplicationName Value = {old_application_name}, BucketName = {bucket_name}, Old BucketName Value = {old_bucket_name}",
                     newApplicationName,
                     ApplicationName,
                     newBucketName,
@@ -689,8 +690,8 @@ public abstract class JobManagerBase
                 return;
             }
 
-            Logger.Warning(
-                "ReadGridServerApplicationName. Failed to change Grid Server ApplicationName. Failed ApplicationName = {0}, Current ApplicationName = {1}, Failed BucketName = {2}, Current BucketName = {3}",
+            Logger.LogWarning(
+                "ReadGridServerApplicationName. Failed to change Grid Server ApplicationName. Failed ApplicationName = {failed_application_name}, Current ApplicationName = {current_application_name}, Failed BucketName = {failed_bucket_name}, Current BucketName = {current_bucket_name}",
                 newApplicationName,
                 ApplicationName,
                 newBucketName,
@@ -713,7 +714,7 @@ public abstract class JobManagerBase
         }
         catch (Exception ex)
         {
-            Logger.Error("CheckGridServerApplicationSettings. Error in TryUpdateGridServerApplicationSettings. Exception: {0}", ex);
+            Logger.LogError(ex, "CheckGridServerApplicationSettings. Error in TryUpdateGridServerApplicationSettings.");
         }
 
         return false;
@@ -723,30 +724,30 @@ public abstract class JobManagerBase
     {
         if (string.IsNullOrWhiteSpace(_Settings.GridServerApplicationSettingsFilePath))
         {
-            Logger.Error("TryUpdateGridServerApplicationSettings. GridServerApplicationSettingsFilePath cannot be null or blank.");
+            Logger.LogError("TryUpdateGridServerApplicationSettings. GridServerApplicationSettingsFilePath cannot be null or blank.");
 
             return false;
         }
 
-        Logger.Information("TryUpdateGridServerApplicationSettings. Fetching Grid Server application settings from secured endpoint. ApplicationName: {0}. BucketName: {1}", applicationName, bucketName);
+        Logger.LogInformation("TryUpdateGridServerApplicationSettings. Fetching Grid Server application settings from secured endpoint. ApplicationName: {application_name}. BucketName: {bucket_name}", applicationName, bucketName);
 
         var newGridServerApplicationSettings = _ClientSettingsClient.GetRccOnlyClientApplicationSettings(applicationName, bucketName);
         if (newGridServerApplicationSettings?.ApplicationSettings == null || newGridServerApplicationSettings.ApplicationSettings.Count == 0)
         {
-            Logger.Error("TryUpdateGridServerApplicationSettings. ClientApplicationSettingsResponse was null or empty.");
+            Logger.LogError("TryUpdateGridServerApplicationSettings. ClientApplicationSettingsResponse was null or empty.");
 
             return false;
         }
 
-        Logger.Information("TryUpdateGridServerApplicationSettings. Successfully fetched latest Grid Server application settings. Count: {0}", newGridServerApplicationSettings.ApplicationSettings.Count);
+        Logger.LogInformation("TryUpdateGridServerApplicationSettings. Successfully fetched latest Grid Server application settings. Count: {count}", newGridServerApplicationSettings.ApplicationSettings.Count);
         if (!_SettingsFileWriter.WriteSettingsFile(_Settings.GridServerApplicationSettingsFilePath, newGridServerApplicationSettings))
         {
-            Logger.Error("TryUpdateGridServerApplicationSettings. Error writing settings file.");
+            Logger.LogError("TryUpdateGridServerApplicationSettings. Error writing settings file.");
 
             return false;
         }
 
-        Logger.Information("TryUpdateGridServerApplicationSettings. Successfully wrote latest GridServer application settings to file: {0}", _Settings.GridServerApplicationSettingsFilePath);
+        Logger.LogInformation("TryUpdateGridServerApplicationSettings. Successfully wrote latest GridServer application settings to file: {file_path}", _Settings.GridServerApplicationSettingsFilePath);
 
         _LastSuccessfulGridServerApplicationSettingsFetchTime = DateTime.UtcNow;
 
@@ -767,8 +768,8 @@ public abstract class JobManagerBase
                 {
                     var threadsToCreate = desiredNumberOfThreads - ctsList.Count;
 
-                    Logger.Verbose(
-                        "ManagePopulateReadyInstanceThreads. Need to create {0} threads. SettingValue = {1}, threadCount = {2}",
+                    Logger.LogTrace(
+                        "ManagePopulateReadyInstanceThreads. Need to create {threads_to_create} threads. SettingValue = {setting_value}, threadCount = {thread_count}",
                         threadsToCreate,
                         desiredNumberOfThreads,
                         ctsList.Count
@@ -785,8 +786,8 @@ public abstract class JobManagerBase
                 else if (ctsList.Count > desiredNumberOfThreads)
                 {
                     var threadsToCancel = ctsList.Count - desiredNumberOfThreads;
-                    Logger.Verbose(
-                        "ManagePopulateReadyInstanceThreads. Need to cancel {0} threads. SettingValue = {1}, threadCount = {2}",
+                    Logger.LogTrace(
+                        "ManagePopulateReadyInstanceThreads. Need to cancel {threads_to_cancel} threads. SettingValue = {setting_value}, threadCount = {thread_count}",
                         threadsToCancel,
                         desiredNumberOfThreads,
                         ctsList.Count
@@ -796,11 +797,11 @@ public abstract class JobManagerBase
                         ctsList.Pop().Cancel();
                 }
                 else
-                    Logger.Verbose("ManagePopulateReadyInstanceThreads. SettingValue = {0}, threadCount = {1}", desiredNumberOfThreads, ctsList.Count);
+                    Logger.LogTrace("ManagePopulateReadyInstanceThreads. SettingValue = {setting_value}, threadCount = {thread_count}", desiredNumberOfThreads, ctsList.Count);
             }
             catch (Exception ex)
             {
-                Logger.Error("Error in ManagePopulateReadyInstanceThreads. Exception: {0}", ex);
+                Logger.LogError(ex, "Error in ManagePopulateReadyInstanceThreads.");
             }
 
             Thread.Sleep(_DefaultManagePopulateGridServerIntervalMilliseconds);
@@ -829,8 +830,8 @@ public abstract class JobManagerBase
                 Thread.Sleep(_DefaultPopulateInstanceSleepInterval);
 
             if (!ShouldPopulateReadyInstance())
-                Logger.Verbose(
-                    "PopulateReadyInstances. No new instance created because there are enough instances. Ready instances: {0}, PopulateThreadsWorking: {1}, Active Jobs: {2}, MaxInstances: {3}, ReadyInstancesToKeepInReserve: {4}.  ThreadId: {5}.",
+                Logger.LogTrace(
+                    "PopulateReadyInstances. No new instance created because there are enough instances. Ready instances: {ready_instances}, PopulateThreadsWorking: {populate_threads_working}, Active Jobs: {active_jobs}, MaxInstances: {max_instances}, ReadyInstancesToKeepInReserve: {ready_instances_to_keep_in_reserve}.  ThreadId: {thread_id}.",
                     ReadyInstances.Count,
                     _PopulateThreadsWorking,
                     ActiveJobs.Count,
@@ -853,7 +854,7 @@ public abstract class JobManagerBase
 
                 try
                 {
-                    Logger.Information("PopulateReadyInstances. Creating new GridServer instance. ThreadId: {0}.", threadId);
+                    Logger.LogInformation("PopulateReadyInstances. Creating new GridServer instance. ThreadId: {thread_id}.", threadId);
 
                     CheckForGridServerReady();
 
@@ -862,7 +863,7 @@ public abstract class JobManagerBase
                     if (!instance.Start())
                     {
                         sw.Stop();
-                        Logger.Error("PopulateReadyInstances. Failed to start GridServer instance on port {0}. ThreadId: {1}.", instance.Port, threadId);
+                        Logger.LogError("PopulateReadyInstances. Failed to start GridServer instance on port {port}. ThreadId: {thread_id}.", instance.Port, threadId);
 
                         _LastInstanceCreationFailed = true;
 
@@ -870,8 +871,8 @@ public abstract class JobManagerBase
                     }
 
                     sw.Stop();
-                    Logger.Information(
-                        "PopulateReadyInstances. GridServer instance started and validated connectivity. Port: {0}. ThreadId: {1}. Instance ID: {2}. Version: {3}",
+                    Logger.LogInformation(
+                        "PopulateReadyInstances. GridServer instance started and validated connectivity. Port: {port}. ThreadId: {thread_id}. Instance ID: {instance_id}. Version: {version}",
                         instance.Port,
                         threadId,
                         instance.Id,
@@ -884,7 +885,7 @@ public abstract class JobManagerBase
                 catch (Exception ex)
                 {
                     sw.Stop();
-                    Logger.Error("PopulateReadyInstances. Error when trying to launch a instance. ThreadId: {0}. Exception = {1}", threadId, ex);
+                    Logger.LogError(ex, "PopulateReadyInstances. Error when trying to launch a instance. ThreadId: {thread_id}", threadId);
 
                     instance.Dispose();
                     _LastInstanceCreationFailed = true;
@@ -921,8 +922,8 @@ public abstract class JobManagerBase
 
             if (instance != null && instance.Version != GridServerVersion)
             {
-                Logger.Information(
-                    "GetReadyInstance. Killing out of date ready instance. CurrentGridServerVersion: {0}. InstanceGridServerVersion: {1}.",
+                Logger.LogInformation(
+                    "GetReadyInstance. Killing out of date ready instance. CurrentGridServerVersion: {current_grid_server_version}. InstanceGridServerVersion: {instance_grid_server_version}.",
                     GridServerVersion,
                     instance.Version
                 );
@@ -935,7 +936,7 @@ public abstract class JobManagerBase
                     }
                     catch (Exception arg)
                     {
-                        Logger.Error("GetReadyInstance. Error Disposing of instance: {0}", arg);
+                        Logger.LogError(arg, "GetReadyInstance. Error Disposing of instance.");
                     }
                 });
 
@@ -946,8 +947,8 @@ public abstract class JobManagerBase
             {
                 sw.Stop();
 
-                Logger.Information(
-                    "Ready instance found, name = {0}, version = {1}, jobId = {2}, time taken = {3} ms",
+                Logger.LogInformation(
+                    "Ready instance found, name = {name}, version = {version}, job_id = {job_id}, time taken = {time_taken_ms} ms",
                     instance.Id,
                     instance.Version,
                     jobId,
@@ -960,7 +961,7 @@ public abstract class JobManagerBase
             }
         }
 
-        Logger.Warning("GetReadyInstance. Unable to get a ready instance because none were available");
+        Logger.LogWarning("GetReadyInstance. Unable to get a ready instance because none were available");
 
         return (default, JobRejectionReason.NoReadyInstance);
     }
@@ -981,7 +982,7 @@ public abstract class JobManagerBase
                     var activeJob = activeJobs[i];
                     if (activeJob.Value.HasExited)
                     {
-                        Logger.Warning("ClearExpiredJobs. Closing expired job {0} because GridServer instance has already exited.", activeJob.Key);
+                        Logger.LogWarning("ClearExpiredJobs. Closing expired job {job} because GridServer instance has already exited.", activeJob.Key);
 
                         DoCloseJob(activeJob.Key, false);
 
@@ -990,8 +991,8 @@ public abstract class JobManagerBase
 
                     if (activeJob.Value.ExpirationTime >= cutoffTime) continue;
                     
-                    Logger.Warning(
-                        "ClearExpiredJobs. Closing expired job {0} because it has expired on {1} and cutoff time is {2}",
+                    Logger.LogWarning(
+                        "ClearExpiredJobs. Closing expired job {job} because it has expired on {expiration_time} and cutoff time is {cutoff_time}",
                         activeJob.Key,
                         activeJob.Value.ExpirationTime,
                         cutoffTime
@@ -1002,7 +1003,7 @@ public abstract class JobManagerBase
             }
             catch (Exception ex)
             {
-                Logger.Error("Error in ClearExpiredJobs. Exception: {0}", ex);
+                Logger.LogError(ex, "Error in ClearExpiredJobs.");
             }
         }
     }
@@ -1010,19 +1011,19 @@ public abstract class JobManagerBase
     private IReadOnlyCollection<GameJob> FindAndCloseExitedInstances()
     {
         var unexpectedExitGameJobs = FindUnexpectedExitGameJobs();
-        Logger.Information("FindAndCloseExitedInstances. Found {0} active game jobs whose instances have exited.", unexpectedExitGameJobs.Count);
+        Logger.LogInformation("FindAndCloseExitedInstances. Found {active_game_jobs_count} active game jobs whose instances have exited.", unexpectedExitGameJobs.Count);
 
         foreach (var job in unexpectedExitGameJobs)
         {
             try
             {
-                Logger.Information("FindAndCloseExitedInstances. Closing {0}", job);
+                Logger.LogInformation("FindAndCloseExitedInstances. Closing {job}", job);
 
                 DoCloseJob(job, false);
             }
             catch (Exception ex)
             {
-                Logger.Error("FindAndCloseExitedInstances. Error Closing {0}. Exception = {1}", job, ex);
+                Logger.LogError(ex, "FindAndCloseExitedInstances. Error Closing {job}", job);
             }
         }
 
@@ -1034,11 +1035,11 @@ public abstract class JobManagerBase
         var unmanangedInstances = GetRunningGridServerInstances();
         if (unmanangedInstances == null)
         {
-            Logger.Information("RecoverRunningInstances. No running GridServer instances found");
+            Logger.LogInformation("RecoverRunningInstances. No running GridServer instances found");
             return;
         }
 
-        Logger.Information("RecoverRunningInstances. {0} running GridServer instances found", unmanangedInstances.Count);
+        Logger.LogInformation("RecoverRunningInstances. {running_instance_count} running GridServer instances found", unmanangedInstances.Count);
 
         Parallel.ForEach(
             unmanangedInstances,
@@ -1057,12 +1058,12 @@ public abstract class JobManagerBase
 
                         if (allJobs.Length == 0)
                         {
-                            Logger.Information("RecoverRunningInstances. No jobs found running in GridServer instance. Instance ID = {0}", instance.Id);
+                            Logger.LogInformation("RecoverRunningInstances. No jobs found running in GridServer instance. Instance ID = {instance_id}", instance.Id);
 
                             if (instance.Version != GridServerVersion)
                             {
-                                Logger.Information(
-                                    "RecoverRunningInstances. Recovered a ready instance with no jobs and a version mismatch. Instance ID = {0}, Port = {1}, Version = {2}, ApplicationName = {3}, BucketName = {4}, Expected Version = {5}, Expected ApplicationName = {6}, Expected BucketName = {7}",
+                                Logger.LogInformation(
+                                    "RecoverRunningInstances. Recovered a ready instance with no jobs and a version mismatch. Instance ID = {instance_id}, Port = {port}, Version = {version}, ApplicationName = {application_name}, BucketName = {bucket_name}, Expected Version = {expected_version}, Expected ApplicationName = {expected_application_name}, Expected BucketName = {expected_bucket_name}",
                                     instance.Id,
                                     instance.Port,
                                     instance.Version,
@@ -1090,8 +1091,8 @@ public abstract class JobManagerBase
 
                             ReadyInstances.Add(instance);
 
-                            Logger.Information(
-                                "RecoverRunningInstances. Recovered a ready instance. Instance ID = {0}, Port = {1}, Version = {2}, ApplicationName = {3}, BucketName = {4}",
+                            Logger.LogInformation(
+                                "RecoverRunningInstances. Recovered a ready instance. Instance ID = {instance_id}, Port = {port}, Version = {version}, ApplicationName = {application_name}, BucketName = {bucket_name}",
                                 instance.Id,
                                 instance.Port,
                                 instance.Version,
@@ -1105,8 +1106,8 @@ public abstract class JobManagerBase
                         var job = allJobs.FirstOrDefault();
                         if (job != null)
                         {
-                            Logger.Information(
-                                "RecoverRunningInstances. Job found for GridServer instance. Instance ID = {0}, Job Id = {1}, Job expiration = {2}",
+                            Logger.LogInformation(
+                                "RecoverRunningInstances. Job found for GridServer instance. Instance ID = {instance_id}, Job Id = {job_id}, Job expiration = {job_expiration}",
                                 instance.Id,
                                 job.id,
                                 job.expirationInSeconds
@@ -1118,8 +1119,8 @@ public abstract class JobManagerBase
                                 ActiveJobs[newJob] = instance;
                                 RenewLease(newJob, _DefaultExpirationForRecoveredInstances);
 
-                                Logger.Information(
-                                    "RecoverRunningInstances. Recovered a running job. Instance ID = {0}, Port = {1}, Job ID = {2}",
+                                Logger.LogInformation(
+                                    "RecoverRunningInstances. Recovered a running job. Instance ID = {instance_id}, Port = {port}, Job ID = {job_id}",
                                     instance.Id,
                                     instance.Port,
                                     job.id
@@ -1131,18 +1132,18 @@ public abstract class JobManagerBase
                 }
                 catch (Exception ex)
                 {
-                    Logger.Error("RecoverRunningInstances. Error while attempting to recover a running GridServer instance, Exception = {0}", ex);
+                    Logger.LogError(ex, "RecoverRunningInstances. Error while attempting to recover a running GridServer instance.");
                 }
 
                 try
                 {
-                    Logger.Information("RecoverRunningInstances. Unable to recover a running GridServer instance, so it will be killed.");
+                    Logger.LogInformation("RecoverRunningInstances. Unable to recover a running GridServer instance, so it will be killed.");
 
                     unmanagedInstance.Kill();
                 }
                 catch (Exception ex)
                 {
-                    Logger.Error("Unable to stop and remove GridServer instance. Instance ID = {0}, Exception = {1}", unmanagedInstance.Id, ex);
+                    Logger.LogError(ex, "Unable to stop and remove GridServer instance. Instance ID = {instance_id}", unmanagedInstance.Id);
                 }
             }
         );
@@ -1169,8 +1170,8 @@ public abstract class JobManagerBase
         var resourceAllocated = new GridServerResource(cores, threads, memory);
 
         sw.Stop();
-        Logger.Warning(
-            "ComputeAllocatedResource. Resource allocated: {0}. Run time in ms: {1} for {2} active rcc jobs",
+        Logger.LogWarning(
+            "ComputeAllocatedResource. Resource allocated: {resource_allocated}. Run time in ms: {run_time_ms} for {active_jobs_count} active rcc jobs",
             resourceAllocated,
             sw.Elapsed.TotalMilliseconds,
             runningInstances.Count

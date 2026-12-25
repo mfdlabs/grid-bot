@@ -4,9 +4,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 using Microsoft.Extensions.Logging;
+
 using ClientSettings.Client;
 
 using Core;
@@ -15,6 +18,8 @@ using PortManagement;
 /// <summary>
 /// Represents the Process implementation for <see cref="JobManagerBase"/>
 /// </summary>
+[SupportedOSPlatform("Windows8.1")]
+[SuppressMessage("Style", "GRID006:Match the filename to the type", Justification = "Provides clarity with usage not by file name.")]
 public class ProcessJobManager : JobManagerBase
 {
     private readonly IGridServerProcessSettings _GridServerSettings;
@@ -73,7 +78,7 @@ public class ProcessJobManager : JobManagerBase
         }
         catch (Exception ex)
         {
-            Logger.Error("Error in UpdateGridServerInstance: {0}", ex);
+            Logger.LogError(ex, "Error in UpdateGridServerInstance");
 
             return false;
         }
@@ -108,7 +113,7 @@ public class ProcessJobManager : JobManagerBase
     protected override IReadOnlyCollection<GameJob> FindUnexpectedExitGameJobs()
     {
         var processes = ListRunningProcesses();
-        Logger.Information("FindUnexpectedExitGameJobs. Got {0} running processes.", processes.Count);
+        Logger.LogInformation("FindUnexpectedExitGameJobs. Got {process_count} running processes.", processes.Count);
 
         var activeJobs = ActiveJobs.ToArray();
         var jobs = new Dictionary<string, GameJob>();
@@ -142,8 +147,8 @@ public class ProcessJobManager : JobManagerBase
         var name = unmanagedGridServerProcess.Process.RawProcess.Id.ToString();
         var port = unmanagedGridServerProcess.Process.EndPoint.Port;
 
-        Logger.Information(
-            "Found a running GridServer process. Process ID = {0} on TCP port: {1}",
+        Logger.LogInformation(
+            "Found a running GridServer process. Process ID = {process_id} on TCP port: {port}",
             unmanagedGridServerProcess.Process.RawProcess.Id,
             port
         );
@@ -186,7 +191,7 @@ public class ProcessJobManager : JobManagerBase
         }
         catch (Exception ex)
         {
-            Logger.Error("ListRunningProcesses: {0}", ex);
+            Logger.LogError(ex, "ListRunningProcesses");
 
             return Array.Empty<IRawGridServerProcess>();
         }

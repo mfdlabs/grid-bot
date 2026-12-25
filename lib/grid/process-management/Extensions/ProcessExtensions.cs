@@ -1,9 +1,9 @@
 ﻿namespace Grid.ProcessManagement;
 
-using System;
 using System.Net;
 using System.Linq;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Runtime.InteropServices;
 
 using Microsoft.Win32.SafeHandles;
@@ -12,8 +12,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Threading;
 
-using Win32Exception = System.ComponentModel.Win32Exception;
-
+[SupportedOSPlatform("Windows8.1")]
 internal static class ProcessExtensions
 {
     public static bool GetProcessEndPoint(this Process process, out IPEndPoint endPoint)

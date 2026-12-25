@@ -25,7 +25,7 @@ public class DockerLogger : IProgress<JSONMessage>
     /// <inheritdoc cref="IProgress{T}.Report(T)"/>
     public void Report(JSONMessage value)
     {
-        _Logger.Debug(
+        _Logger.LogDebug(
             "Docker progress event; status={status}, progress_message_length={progress_message_length}",
             value.Status,
             value.ProgressMessage?.Length ?? 0);

@@ -21,12 +21,12 @@ public abstract class GridServerInstanceBase : IGridServerInstance
 
     private static readonly IPAddress _LocalHostIpAddress = IPAddress.Parse("127.0.0.1");
 
+    private readonly IJobManagerSettings _Settings;
+
     /// <summary>
     /// The logger for this instance.
     /// </summary>
     protected readonly ILogger Logger;
-
-    private readonly IJobManagerSettings _Settings;
 
     /// <inheritdoc cref="IGridServerInstance.Id"/>
     public abstract string Id { get; }
@@ -139,8 +139,8 @@ public abstract class GridServerInstanceBase : IGridServerInstance
         var innerException = string.Empty;
         var totalAttempts = _Settings.GridServerStartAttempts;
 
-        Logger.Information(
-            "Grid server readiness check started; port={0}, max_attempts={1}, force_try={2}",
+        Logger.LogInformation(
+            "Grid server readiness check started; port={port}, max_attempts={max_attempts}, force_try={force_try}",
             Port,
             totalAttempts,
             forceTry);
@@ -149,8 +149,8 @@ public abstract class GridServerInstanceBase : IGridServerInstance
         {
             if (!forceTry && HasExited)
             {
-                Logger.Error(
-                    "Grid server readiness check stopped; port={0}, attempt={1}, outcome=process_exited",
+                Logger.LogError(
+                    "Grid server readiness check stopped; port={port}, attempt={attempt}, outcome=process_exited",
                     Port,
                     attempt);
                 throw new Exception(string.Format("Failed to connect to port {0} because GridServer container has already exited.", Port));
@@ -162,8 +162,8 @@ public abstract class GridServerInstanceBase : IGridServerInstance
             {
                 client.Client.Connect(_LocalHostIpAddress, Port);
 
-                Logger.Information(
-                    "Grid server readiness check completed; port={0}, attempts={1}, attempt_duration_ms={2}, total_duration_ms={3}, outcome=ready",
+                Logger.LogInformation(
+                    "Grid server readiness check completed; port={port}, attempts={attempts}, attempt_duration_ms={attempt_duration_ms}, total_duration_ms={total_duration_ms}, outcome=ready",
                     Port,
                     attempt + 1,
                     sw.ElapsedMilliseconds,
@@ -174,8 +174,8 @@ public abstract class GridServerInstanceBase : IGridServerInstance
             }
             catch (Exception ex)
             {
-                Logger.Debug(
-                    "Grid server readiness attempt failed; port={0}, attempt={1}, attempt_duration_ms={2}, error_type={3}",
+                Logger.LogDebug(
+                    "Grid server readiness attempt failed; port={port}, attempts={attempts}, attempt_duration_ms={attempt_duration_ms}, error_type={error_type}",
                     Port,
                     attempt + 1,
                     sw.ElapsedMilliseconds,
@@ -190,8 +190,8 @@ public abstract class GridServerInstanceBase : IGridServerInstance
             sw.Start();
         }
 
-        Logger.Error(
-            "Grid server readiness check failed; port={0}, attempts={1}, total_duration_ms={2}, outcome=timeout",
+        Logger.LogError(
+            "Grid server readiness check failed; port={port}, attempts={attempts}, total_duration_ms={total_duration_ms}, outcome=timeout",
             Port,
             totalAttempts,
             stopwatch.ElapsedMilliseconds);

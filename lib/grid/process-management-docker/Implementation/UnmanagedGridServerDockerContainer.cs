@@ -60,7 +60,7 @@ public sealed class UnmanagedGridServerDockerContainer : IUnmanagedGridServerIns
                ).Result
         )
         {
-            _Logger.Debug("GridServerDockerContainer.Dispose(): waiting for container to exit. Attempt # {0}", attempts + 1);
+            _Logger.LogDebug("GridServerDockerContainer.Dispose(): waiting for container to exit. Attempt # {attempt}", attempts + 1);
 
             Thread.Sleep(_MillisecondsInSecond);
 

@@ -2,13 +2,14 @@
 
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 using Microsoft.Win32;
 
 /// <summary>
 /// A helper class for file-system based operations on a grid server.
 /// </summary>
+[SupportedOSPlatform("Windows")]
 public class GridServerFileHelper : IGridServerFileHelper
 {
     private readonly IGridServerProcessSettings _Settings;

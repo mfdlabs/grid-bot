@@ -5,13 +5,12 @@ using System.Runtime.InteropServices;
 
 using Microsoft.Extensions.Logging;
 
-using Microsoft.Extensions.Logging;
 using ClientSettings.Client;
 
-using PortManagement;
-using ProcessManagement;
-using ProcessManagement.Core;
-using ProcessManagement.Docker;
+using Grid.PortManagement;
+using Grid.ProcessManagement;
+using Grid.ProcessManagement.Core;
+using Grid.ProcessManagement.Docker;
 
 /// <summary>
 /// Default implementation of <see cref="IJobManagerGridServerFactory"/>
@@ -34,7 +33,7 @@ public class JobManagerGridServerFactory : IJobManagerGridServerFactory
 
         JobManagerBase jobManager;
 
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        if (OperatingSystem.IsWindowsVersionAtLeast(8, 1))
         {
             if (settings is not IGridServerProcessSettings processSettings)
                 throw new ArgumentException($"{nameof(settings)} must be of type {nameof(IGridServerProcessSettings)} when on {OSPlatform.Windows}.", nameof(settings));

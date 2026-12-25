@@ -1,7 +1,9 @@
 ﻿namespace Grid.ProcessManagement.Core;
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 
+[SuppressMessage("Style", "GRID004:Place types in the appropriate folder", Justification = "This is a simple utility class for exponential backoff calculations.")]
 internal static class ExponentialBackoff
 {
     private const uint CeilingForMaxAttempts = 10;

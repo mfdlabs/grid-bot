@@ -22,6 +22,21 @@ using Grid.Commands;
 /// </summary>
 public sealed class GridServerDockerContainer : GridServerInstanceBase
 {
+    private const string _GridServerLogPath = "/var/log/RCCService";
+    private const string _GridServerCachePath = "/opt/roblox/cache/RCCService";
+    private const string _GridServerTempPath = "/opt/roblox/tmp/RCCService";
+    private const string _GridServerCoreDumpPath = "/var/tmp";
+    private const string _DefaultGridServerContainerPortRange = "49152 65535";
+
+    private const int _MillisecondToSecond = 1000;
+
+    private readonly GridServerDockerAuthority _DockerAuthority;
+    private readonly IGridServerDockerSettings _GridServerSettings;
+    private readonly string _GridServerImageName;
+    private readonly string _ApplicationSettingsPath;
+
+    private bool _Disposed;
+
     /// <summary>
     /// The port label.
     /// </summary>
@@ -52,20 +67,6 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
     /// </summary>
     public const string GridServerAppDataPath = "/opt/roblox/appdata/RCCService";
 
-    private const string _GridServerLogPath = "/var/log/RCCService";
-    private const string _GridServerCachePath = "/opt/roblox/cache/RCCService";
-    private const string _GridServerTempPath = "/opt/roblox/tmp/RCCService";
-    private const string _GridServerCoreDumpPath = "/var/tmp";
-    private const string _DefaultGridServerContainerPortRange = "49152 65535";
-
-    private const int _MillisecondToSecond = 1000;
-
-    private readonly GridServerDockerAuthority _DockerAuthority;
-    private readonly IGridServerDockerSettings _GridServerSettings;
-    private readonly string _GridServerImageName;
-    private readonly string _ApplicationSettingsPath;
-
-    private bool _Disposed;
 
     /// <inheritdoc cref="GridServerInstanceBase.HasExited"/>
     public override bool HasExited => _DockerAuthority.HasContainerExited(ContainerName).Result;
@@ -121,8 +122,8 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
 
         ContainerName = string.Format("grid-Server-{0}-gr", Guid.NewGuid());
 
-        Logger.Information(
-            "Constructing GridServerDockerContainer, ContainerName = {0}, Port = {1}, Version = {2}",
+        Logger.LogInformation(
+            "Constructing GridServerDockerContainer, container_name={container_name}, port={port}, version={version}",
             ContainerName,
             Port,
             Version
@@ -135,8 +136,8 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
     private async Task<bool> StartAsync()
     {
         var stopwatch = Stopwatch.StartNew();
-        Logger.Information(
-            "Grid server container start started; container={0}, port={1}, version={2}",
+        Logger.LogInformation(
+            "Grid server container start started; container={container_name}, port={port}, version={version}",
             ContainerName,
             Port,
             Version);
@@ -145,8 +146,8 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
         {
             if (!await _DockerAuthority.CheckImageAsync(_GridServerImageName, Version).ConfigureAwait(false))
             {
-                Logger.Information(
-                    "Grid server container image pull started; image={0}, version={1}",
+                Logger.LogInformation(
+                    "Grid server container image pull started; image={image_name}, version={version}",
                     _GridServerImageName,
                     Version);
 
@@ -155,15 +156,15 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
 
             ContainerID = await _DockerAuthority.CreateContainerAsync(GetCreateContainerParameters()).ConfigureAwait(false);
 
-            Logger.Information(
-                "Grid server container created; container={0}, id_present={1}",
+            Logger.LogInformation(
+                "Grid server container created; container={container_name}, id_present={id_present}",
                 ContainerName,
                 !string.IsNullOrEmpty(ContainerID));
 
             if (string.IsNullOrEmpty(ContainerID))
             {
-                Logger.Error(
-                    "Grid server container start failed; container={0}, version={1}, outcome=missing_id",
+                Logger.LogError(
+                    "Grid server container start failed; container={container_name}, version={version}, outcome=missing_id",
                     ContainerName,
                     Version);
 
@@ -171,8 +172,8 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
             }
 
             var started = await _DockerAuthority.StartContainerAsync(ContainerName).ConfigureAwait(false) && WaitForContainerStart();
-            Logger.Information(
-                "Grid server container start completed; container={0}, duration_ms={1}, outcome={2}",
+            Logger.LogInformation(
+                "Grid server container start completed; container={container_name}, duration_ms={duration_ms}, outcome={outcome}",
                 ContainerName,
                 stopwatch.ElapsedMilliseconds,
                 started ? "started" : "not_started");
@@ -181,9 +182,11 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
         }
         catch (Exception ex)
         {
-            Logger.Error(
+            Logger.LogError(
                 ex,
-                $"Grid server container start failed; container={ContainerName}, duration_ms={stopwatch.ElapsedMilliseconds}, outcome=exception");
+                "Grid server container start failed; container={container_name}, duration_ms={duration_ms}, outcome=exception",
+                ContainerName,
+                stopwatch.ElapsedMilliseconds);
             throw;
         }
     }
@@ -208,7 +211,10 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
                 ex
             );
 
-            Logger.Error(format);
+            Logger.LogError(ex,
+                "Error waiting for Grid Server Service Service to become available. Container Name: {container_name}, Version: {version}",
+                ContainerName,
+                Version);
 
             throw new Exception(format);
         }
@@ -351,7 +357,7 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
 
         if (!string.IsNullOrEmpty(_ApplicationSettingsPath))
         {
-            Logger.Information("GetCreateContainerParameters. Adding --settingsFile command line option: {0}", _ApplicationSettingsPath);
+            Logger.LogInformation("GetCreateContainerParameters. Adding --settingsFile command line option: {application_settings_path}", _ApplicationSettingsPath);
 
             containerParameters.AddRange(new[] { "--settingsFile", _ApplicationSettingsPath });
         }
@@ -449,8 +455,8 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
         if (_Disposed) return;
 
         var stopwatch = Stopwatch.StartNew();
-        Logger.Information(
-            "Grid server container disposal started; container={0}, id_present={1}",
+        Logger.LogInformation(
+            "Grid server container disposal started; container={container_name}, id_present={id_present}",
             ContainerName,
             !string.IsNullOrEmpty(ContainerID));
 
@@ -461,16 +467,18 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
 
             _Disposed = true;
 
-            Logger.Information(
-                "Grid server container disposal completed; container={0}, duration_ms={1}, outcome=disposed",
+            Logger.LogInformation(
+                "Grid server container disposal completed; container={container_name}, duration_ms={duration_ms}, outcome=disposed",
                 ContainerName,
                 stopwatch.ElapsedMilliseconds);
         }
         catch (Exception ex)
         {
-            Logger.Error(
+            Logger.LogError(
                 ex,
-                $"Grid server container disposal failed; container={ContainerName}, duration_ms={stopwatch.ElapsedMilliseconds}, outcome=exception");
+                "Grid server container disposal failed; container={container_name}, duration_ms={duration_ms}, outcome=exception",
+                ContainerName,
+                stopwatch.ElapsedMilliseconds);
             throw;
         }
     }

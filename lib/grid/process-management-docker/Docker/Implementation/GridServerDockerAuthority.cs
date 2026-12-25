@@ -10,25 +10,15 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 
 using Microsoft.Extensions.Logging;
-using Diagnostics;
 
 using Core;
+using Diagnostics;
 
 /// <summary>
 /// Represents the default docker authority for Grid Server.
 /// </summary>
 public class GridServerDockerAuthority
 {
-    /// <summary>
-    /// The default CPU scheduler period.
-    /// </summary>
-    public const long DefaultSchedulerCpuPeriod = 100000;
-
-    /// <summary>
-    /// Represents the double epsilon number.
-    /// </summary>
-    public const double _DoubleEpsilon = 1E-05;
-
     private const long _DefaultPhysicalCoreToLogicalCoreRatio = 2;
     private const byte _MaxAttempts = 10;
 
@@ -48,6 +38,16 @@ public class GridServerDockerAuthority
     private readonly StopContainerOperation _StopContainerOperation;
     private readonly KillContainerOperation _KillContainerOperation;
     private readonly UpdateContainerOperation _UpdateContainerOperation;
+
+    /// <summary>
+    /// The default CPU scheduler period.
+    /// </summary>
+    public const long DefaultSchedulerCpuPeriod = 100000;
+
+    /// <summary>
+    /// Represents the double epsilon number.
+    /// </summary>
+    public const double _DoubleEpsilon = 1E-05;
 
     /// <summary>
     /// Constructs a new insatnce of <see cref="GridServerDockerAuthority"/>
@@ -124,10 +124,10 @@ public class GridServerDockerAuthority
                 Jitter.Equal
             );
 
-            _Logger.Warning(
-                "CreateImageWithRetries. Failed to create new image. ContainerName: {0}. Version: {1}. Sleeping for {2} seconds", 
-                gridServerContainerName, 
-                version, 
+            _Logger.LogWarning(
+                "CreateImageWithRetries. Failed to create new image. ContainerName: {container_name}. Version: {version}. Sleeping for {sleep_interval_seconds} seconds",
+                gridServerContainerName,
+                version,
                 sleepInterval.TotalSeconds
             );
 
@@ -179,8 +179,8 @@ public class GridServerDockerAuthority
             if (await StopContainerAsync(containerId).ConfigureAwait(false))
                 break;
 
-            _Logger.Warning(
-                "StopContainerWithRetriesAsync: containerStopped FAILED for {0} after {1} attempts; sleeping for {2} between retries",
+            _Logger.LogWarning(
+                "StopContainerWithRetriesAsync: containerStopped FAILED for {container_id} after {attempt} attempts; sleeping for {sleep_interval} between retries",
                 containerId,
                 attempt,
                 sleepInterval
@@ -217,10 +217,10 @@ public class GridServerDockerAuthority
             if (await RemoveContainerAsync(containerId).ConfigureAwait(false))
                 break;
 
-            _Logger.Warning(
-                "RemoveContainerWithRetriesAsync: RemoveContainer FAILED for {0} after {1} attempts; sleeping for {2} between retries", 
-                containerId, 
-                attempt, 
+            _Logger.LogWarning(
+                "RemoveContainerWithRetriesAsync: RemoveContainer FAILED for {container_id} after {attempt} attempts; sleeping for {sleep_interval} between retries",
+                containerId,
+                attempt,
                 sleepInterval
             );
 
@@ -228,7 +228,7 @@ public class GridServerDockerAuthority
             {
                 if (!await KillContainerAsync(containerId).ConfigureAwait(false))
                 {
-                    _Logger.Error("RemoveContainerWithRetriesAsync. KillContainerAsync FAILED, not going to attempt to Remove Container again");
+                    _Logger.LogError("RemoveContainerWithRetriesAsync. KillContainerAsync FAILED, not going to attempt to Remove Container again");
                     break;
                 }
 
@@ -270,7 +270,10 @@ public class GridServerDockerAuthority
             Memory = job.MaximumMemoryInMegabytes * 1024 * 1024
         };
 
-        _Logger.Information("UpdateContainerAsync. gridServerUpdateParameters: {0}", JsonConvert.SerializeObject(gridServerUpdateParameters));
+        _Logger.LogInformation(
+            "UpdateContainerAsync. gridServerUpdateParameters: {grid_server_update_parameters}",
+            JsonConvert.SerializeObject(gridServerUpdateParameters)
+        );
 
         return _UpdateContainerOperation.ExecuteAsync(gridServerUpdateParameters);
     }

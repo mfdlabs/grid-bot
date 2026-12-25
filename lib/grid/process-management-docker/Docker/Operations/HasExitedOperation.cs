@@ -38,7 +38,7 @@ internal class HasExitedOperation : DockerOperationBase<string, bool>
         if ((await DockerClient.Containers.ListContainersAsync(parameters).ConfigureAwait(false)).Count != 0)
             return (true, false);
 
-        Logger.Warning("Unable to find matching container with name {0} assuming the container has exited", containerName);
+        Logger.LogWarning("Unable to find matching container with name {container_name} assuming the container has exited", containerName);
 
         return (true, true);
     }
