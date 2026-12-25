@@ -5,9 +5,8 @@ using System.Threading.Tasks;
 
 using Grpc.Core;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-
-using Logging;
 
 using V1;
 
@@ -32,14 +31,14 @@ using V1;
 public class BotCheckWorker(
     GridBotAPI.GridBotAPIClient client,
     IBotManager botManager,
-    ILogger logger,
+    ILogger<BotCheckWorker> logger,
     IOptions<RecoveryOptions> options,
     IDiscordWebhookAlertManager discordWebhookAlertManager
 )
 {
     private readonly GridBotAPI.GridBotAPIClient _client = client ?? throw new ArgumentNullException(nameof(client));
     private readonly IBotManager _botManager = botManager ?? throw new ArgumentNullException(nameof(botManager));
-    private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    private readonly ILogger<BotCheckWorker> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly RecoveryOptions _settings = options?.Value ?? throw new ArgumentNullException(nameof(options));
     private readonly IDiscordWebhookAlertManager _discordWebhookAlertManager = discordWebhookAlertManager ?? throw new ArgumentNullException(nameof(discordWebhookAlertManager));
 
@@ -65,8 +64,8 @@ public class BotCheckWorker(
                     {
                         _continousFailures++;
 
-                        _logger.Warning(
-                            "Bot check failed {0} times.",
+                        _logger.LogWarning(
+                            "Bot check failed {failure_count} times.",
                             _continousFailures
                         );
 
@@ -81,8 +80,8 @@ public class BotCheckWorker(
 
                         if (_continousFailures >= _settings.MaxContinuousFailures && !_botRunning)
                         {
-                            _logger.Warning(
-                                "The continuous failures have reached the limit of {0}, starting bot.",
+                            _logger.LogWarning(
+                                "Continuous health-check failures reached the limit of {failure_limit}; starting bot.",
                                 _settings.MaxContinuousFailures
                             );
 
@@ -101,7 +100,7 @@ public class BotCheckWorker(
                 }
                 catch (Exception ex)
                 {
-                    _logger.Error(ex);
+                    _logger.LogError(ex, "Bot check worker iteration failed.");
 
                     await Task.Delay(_settings.BotCheckWorkerDelay);
                 }
@@ -115,7 +114,7 @@ public class BotCheckWorker(
 
         if (_botRunning)
         {
-            _logger.Warning("Bot check succeeded, stopping bot.");
+            _logger.LogWarning("Bot check succeeded; stopping bot.");
 
             await _discordWebhookAlertManager.SendAlertAsync(
                 "Bot Check Success",
@@ -137,21 +136,18 @@ public class BotCheckWorker(
             // Okay means it doesn't throw an exception.
             _lastHealthCheckResponse = await _client.CheckHealthAsync(new(), callOptions);
 
-            _logger.Debug(
-                "Bot check health, Latency = {0}, Status = {1}, Shards = {2}",
+            _logger.LogDebug(
+                "Bot check health completed; latency={latency}, status={status}, shard_count={shard_count}",
                 _lastHealthCheckResponse.Latency,
                 _lastHealthCheckResponse.Status,
-                string.Join(", ", _lastHealthCheckResponse.Shards)
+                _lastHealthCheckResponse.Shards.Count
             );
 
             return true;
         }
         catch (RpcException ex)
         {
-            _logger.Debug(
-                "Failed to check health: {0}",
-                ex.Message
-            );
+            _logger.LogDebug(ex, "Bot health check failed.");
 
             return false;
         }

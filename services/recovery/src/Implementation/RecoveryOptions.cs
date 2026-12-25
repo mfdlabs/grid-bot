@@ -2,7 +2,7 @@ namespace Grid.Bot;
 
 using System;
 
-using Logging;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// Options for the recovery service.

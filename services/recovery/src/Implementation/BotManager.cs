@@ -7,9 +7,8 @@ using System.Threading.Tasks;
 using Discord;
 using Discord.WebSocket;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-
-using Logging;
 
 using Events;
 
@@ -19,7 +18,6 @@ using Events;
 public class BotManager : IBotManager
 {
     private readonly RecoveryOptions _settings;
-    private readonly ILogger _logger;
     private readonly Microsoft.Extensions.Logging.ILogger<BotManager> _typedLogger;
     private readonly DiscordShardedClient _client;
 
@@ -30,7 +28,6 @@ public class BotManager : IBotManager
     /// Construct a new instance of <see cref="BotManager"/>.
     /// </summary>
     /// <param name="options">The <see cref="RecoveryOptions"/>.</param>
-    /// <param name="logger">The <see cref="ILogger"/>.</param>
     /// <param name="client">The <see cref="DiscordShardedClient"/>.</param>
     /// <param name="onReady">The <see cref="OnShardReady"/>.</param>
     /// <param name="onLogMessage">The <see cref="OnLogMessage"/>.</param>
@@ -43,7 +40,6 @@ public class BotManager : IBotManager
     /// </exception>
     public BotManager(
         IOptions<RecoveryOptions> options,
-        ILogger logger,
         DiscordShardedClient client,
         OnShardReady onReady,
         OnLogMessage onLogMessage,
@@ -51,8 +47,7 @@ public class BotManager : IBotManager
     )
     {
         _settings = options?.Value ?? throw new ArgumentNullException(nameof(options));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _typedLogger = typedLogger;
+        _typedLogger = typedLogger ?? throw new ArgumentNullException(nameof(typedLogger));
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _onReady = onReady ?? throw new ArgumentNullException(nameof(onReady));
         _onLogMessage = onLogMessage ?? throw new ArgumentNullException(nameof(onLogMessage));
@@ -72,14 +67,11 @@ public class BotManager : IBotManager
         {
             await _client.LoginAsync(TokenType.Bot, _settings.BotToken);
             await _client.StartAsync();
-            if (_typedLogger is not null)
-                RecoveryLog.BotStart(_typedLogger, "started", stopwatch.Elapsed);
+            RecoveryLog.BotStart(_typedLogger, "started", stopwatch.Elapsed);
         }
         catch (Exception ex)
         {
-            _logger.Error("Error starting bot: {0}", ex.Message);
-            if (_typedLogger is not null)
-                RecoveryLog.BotStart(_typedLogger, "failed", stopwatch.Elapsed, ex);
+            RecoveryLog.BotStart(_typedLogger, "failed", stopwatch.Elapsed, ex);
         }
     }
 
@@ -94,14 +86,11 @@ public class BotManager : IBotManager
         {
             await _client.StopAsync();
             await _client.LogoutAsync();
-            if (_typedLogger is not null)
-                RecoveryLog.BotStop(_typedLogger, "stopped", stopwatch.Elapsed);
+            RecoveryLog.BotStop(_typedLogger, "stopped", stopwatch.Elapsed);
         }
         catch (Exception ex)
         {
-            _logger.Error("Error stopping bot: {0}", ex.Message);
-            if (_typedLogger is not null)
-                RecoveryLog.BotStop(_typedLogger, "failed", stopwatch.Elapsed, ex);
+            RecoveryLog.BotStop(_typedLogger, "failed", stopwatch.Elapsed, ex);
         }
     }
 }

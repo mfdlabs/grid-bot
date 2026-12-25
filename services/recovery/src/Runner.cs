@@ -17,9 +17,6 @@ using Discord.WebSocket;
 
 using Grpc.Net.Client;
 
-using Logging;
-using ILogger = Logging.ILogger;
-
 using V1;
 using Events;
 using Prometheus;
@@ -64,23 +61,17 @@ internal static class Runner
                     o.PreviousPhaseCommands = csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             });
 
-        var logger = new Logger(
-            name: settings.DefaultLoggerName,
-            logLevelGetter: () => settings.DefaultLoggerLevel,
-            logToConsole: true,
-            logWithColor: true
-        );
-
-        services.AddSingleton<ILogger>(logger);
-        services.AddLogging(builder => builder.AddProvider(new RecoveryLoggerProvider(logger)));
+        services.AddLogging(builder =>
+            builder
+                .SetMinimumLevel(settings.DefaultLoggerLevel)
+                .AddSimpleConsole(options =>
+                {
+                    options.IncludeScopes = true;
+                    options.SingleLine = true;
+                    options.TimestampFormat = "O";
+                }));
 
         var informationalVersion = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
-
-        logger.Information($"Starting Grid.Bot.Recovery, Version = {informationalVersion}");
-
-#if DEBUG
-        Logger.GlobalLogPrefixes.Add(() => informationalVersion);
-#endif
 
         var config = new DiscordSocketConfig()
         {
@@ -150,7 +141,6 @@ internal static class Runner
 
     private static RecoveryOptions GetValidatedOptions(
         IServiceProvider services,
-        ILogger logger,
         Microsoft.Extensions.Logging.ILogger typedLogger)
     {
         try
@@ -159,11 +149,8 @@ internal static class Runner
         }
         catch (OptionsValidationException e)
         {
-            Logger.ConcurrentLoggingEnabled = false; // To ensure all log points are flushed before exiting
-
             foreach (var failure in e.Failures)
             {
-                logger.Error("Invalid configuration: {0}", failure);
                 RecoveryLog.ConfigurationInvalid(typedLogger, failure);
             }
 
@@ -175,16 +162,19 @@ internal static class Runner
     private static async Task InvokeAsync(IEnumerable<string> args)
     {
         var services = InitializeServices();
-        var logger = services.GetRequiredService<ILogger>();
         var typedLogger = services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RunnerLoggingCategory>>();
-        var settings = GetValidatedOptions(services, logger, typedLogger);
+        var settings = GetValidatedOptions(services, typedLogger);
+        typedLogger.LogInformation(
+            "Recovery service starting; version={version}; logger={logger_name}",
+            Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown",
+            settings.DefaultLoggerName);
         RecoveryLog.RunnerStartup(
             typedLogger,
             settings.StandaloneMode ? "standalone" : "monitored",
             Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown");
 
 #if DEBUG
-        logger.Warning(_debugMode);
+        typedLogger.LogWarning(_debugMode);
 #endif
 
         try
@@ -195,7 +185,6 @@ internal static class Runner
         }
         catch (Exception e)
         {
-            logger.Warning("Failed to start metrics server: {0}", e.Message);
             RecoveryLog.MetricsServerFailed(typedLogger, settings.MetricsServerPort, e);
         }
 
