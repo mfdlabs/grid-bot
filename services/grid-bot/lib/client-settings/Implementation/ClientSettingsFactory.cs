@@ -34,6 +34,8 @@ using CachedValues = Internal.RefreshAhead<System.Collections.Generic.IDictionar
 /// <seealso cref="IClientSettingsFactory" />
 public class ClientSettingsFactory : IClientSettingsFactory
 {
+
+
     private const string _metadataJsonKeyPrefix = "$$";
 
     private readonly IOptionsMonitor<ClientSettingsOptions> _options;
@@ -389,7 +391,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
     public void Refresh()
     {
         _structuredLogger.LogInformation(
-            new EventId(ClientSettingsRefreshRequestedEventId, "ClientSettingsRefreshRequested"),
+            Grid.Bot.Observability.LogEventCatalog.ClientSettingsRefreshRequested,
             "Client settings refresh requested");
         _settingsCacheRefreshAhead.LazyValue.Refresh();
     }
@@ -637,7 +639,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
         data[setting] = value;
 
         _structuredLogger.LogDebug(
-            new EventId(ClientSettingsValueUpdateEventId, "ClientSettingsValueUpdate"),
+            Grid.Bot.Observability.LogEventCatalog.ClientSettingsValueUpdate,
             "Client setting update requested for {application}; setting: {setting}; value_type: {value_type}",
             application,
             setting,
@@ -665,19 +667,11 @@ public class ClientSettingsFactory : IClientSettingsFactory
         }
     }
 
-    internal const int ClientSettingsRefreshRequestedEventId = 1700;
-        internal const int ClientSettingsRefreshStartedEventId = 1701;
-        internal const int ClientSettingsRefreshCompletedEventId = 1702;
-        internal const int ClientSettingsRefreshFailedEventId = 1703;
-        internal const int ClientSettingsWriteCompletedEventId = 1704;
-        internal const int ClientSettingsWriteFailedEventId = 1705;
-        internal const int ClientSettingsValueUpdateEventId = 1706;
-
         internal static void LogRefreshStarted(
             Microsoft.Extensions.Logging.ILogger<ClientSettingsFactory> logger,
             bool fromVault)
             => logger.LogInformation(
-                new EventId(ClientSettingsRefreshStartedEventId, "ClientSettingsRefreshStarted"),
+                Grid.Bot.Observability.LogEventCatalog.ClientSettingsRefreshStarted,
                 "Client settings refresh started; from_vault: {from_vault}",
                 fromVault);
 
@@ -687,7 +681,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
             TimeSpan duration,
             string outcome)
             => logger.LogInformation(
-                new EventId(ClientSettingsRefreshCompletedEventId, "ClientSettingsRefreshCompleted"),
+                Grid.Bot.Observability.LogEventCatalog.ClientSettingsRefreshCompleted,
                 "Client settings refresh completed; application_count: {application_count}; duration_ms: {duration_ms}; outcome: {outcome}",
                 applicationCount,
                 (long)duration.TotalMilliseconds,
@@ -698,7 +692,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
             TimeSpan duration,
             Exception exception)
             => logger.LogError(
-                new EventId(ClientSettingsRefreshFailedEventId, "ClientSettingsRefreshFailed"),
+                Grid.Bot.Observability.LogEventCatalog.ClientSettingsRefreshFailed,
                 exception,
                 "Client settings refresh failed; duration_ms: {duration_ms}; outcome: {outcome}",
                 (long)duration.TotalMilliseconds,
@@ -709,7 +703,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
             string application,
             int settingCount)
             => logger.LogInformation(
-                new EventId(ClientSettingsWriteCompletedEventId, "ClientSettingsWriteCompleted"),
+                Grid.Bot.Observability.LogEventCatalog.ClientSettingsWriteCompleted,
                 "Client settings write completed for {application}; setting_count: {setting_count}; outcome: {outcome}",
                 application,
                 settingCount,
@@ -721,7 +715,7 @@ public class ClientSettingsFactory : IClientSettingsFactory
             int settingCount,
             Exception exception)
             => logger.LogError(
-                new EventId(ClientSettingsWriteFailedEventId, "ClientSettingsWriteFailed"),
+                Grid.Bot.Observability.LogEventCatalog.ClientSettingsWriteFailed,
                 exception,
                 "Client settings write failed for {application}; setting_count: {setting_count}; outcome: {outcome}",
                 application,

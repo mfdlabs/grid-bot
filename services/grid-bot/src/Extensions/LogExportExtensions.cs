@@ -13,7 +13,7 @@ using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Exporter;
-using Grid.Logging;
+using Grid.Bot.Observability;
 
 using MsLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
@@ -46,7 +46,7 @@ public static class LogExportExtensions
 
         if (!options.LoggingEnabled)
         {
-            logger.LogInformation("Log export is disabled");
+            logger.LogInformation(LogEventCatalog.LogExportDisabled, "Log export is disabled");
 
             return;
         }
@@ -70,6 +70,7 @@ public static class LogExportExtensions
         };
 
         logger.LogInformation(
+            LogEventCatalog.LogExportEnabled,
             "Log export is enabled; endpoint={endpoint}, protocol={protocol}, minimum_level={minimum_level}, session_id={session_id}",
             options.LoggingOtlpEndpoint,
             options.LoggingOtlpProtocol,
@@ -109,6 +110,8 @@ public static class LogExportExtensions
                 new("deployment.environment.name", EnvironmentDataProvider.EnvironmentName),
                 new("session.id", SessionId),
             ]));
+
+        loggerOptions.AddProcessor(new ContextProcessor());
 
         if (configureExporter)
         {
@@ -162,6 +165,26 @@ public static class LogExportExtensions
                     .Append(new KeyValuePair<string, object>("exception.type", exceptionType))
                     .ToArray();
             }
+        }
+    }
+
+    private sealed class ContextProcessor : BaseProcessor<LogRecord>
+    {
+        public override void OnEnd(LogRecord data)
+        {
+            var attributes = data.Attributes is null
+                ? new List<KeyValuePair<string, object>>()
+                : [.. data.Attributes];
+            var context = new Dictionary<string, object>();
+            LogContext.Enrich(context, data.CategoryName ?? "unknown");
+
+            foreach (var attribute in context)
+            {
+                if (attributes.All(existing => existing.Key != attribute.Key))
+                    attributes.Add(new(attribute.Key, attribute.Value));
+            }
+
+            data.Attributes = attributes;
         }
     }
 

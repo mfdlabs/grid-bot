@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup Label="CustomPackages">
+    <ProjectReference Include="$(RootDirectory)services/grid-bot/lib/observability/Grid.Bot.Observability.csproj" />
     <ProjectReference Include="$(RootDirectory)lib/grid/process-management-docker/Grid.ProcessManagement.Docker.csproj" />
     <ProjectReference Include="$(RootDirectory)lib/grid/process-management-core/Grid.ProcessManagement.Core.csproj" />
     <ProjectReference Include="$(RootDirectory)lib/grid/process-management/Grid.ProcessManagement.csproj" />

@@ -47,8 +47,6 @@ public class OnCommandExecuted(
 
     private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
 
-    internal const int CommandExecutedEventId = 1100;
-
     private readonly ILogger<OnCommandExecuted> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IBacktraceUtility _backtraceUtility = backtraceUtility ?? throw new ArgumentNullException(nameof(backtraceUtility));
 
@@ -167,7 +165,7 @@ public class OnCommandExecuted(
         ulong? guildId)
         => logger.Log(
             level,
-            new EventId(CommandExecutedEventId, "CommandExecuted"),
+            Grid.Bot.Observability.LogEventCatalog.CommandExecuted,
             "Command executed {command_name} {command_type} {result} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id}",
             commandName,
             "text",

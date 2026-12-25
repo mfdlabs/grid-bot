@@ -21,7 +21,7 @@ using Discord.WebSocket;
 using Grpc.Net.Client;
 
 using V1;
-using Grid.Logging;
+using Grid.Bot.Observability;
 using Events;
 using Prometheus;
 

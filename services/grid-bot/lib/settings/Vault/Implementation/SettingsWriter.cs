@@ -28,14 +28,12 @@ public class SettingsWriter(
     RuntimeConfigurationProvider runtime,
     ILogger<SettingsWriter> logger) : ISettingsWriter
 {
+
+
     private readonly IVaultClient _client = client;
     private readonly string _mount = mount;
     private readonly RuntimeConfigurationProvider _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
     private readonly ILogger<SettingsWriter> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-
-    internal const int SettingsWriteStartedEventId = 1600;
-    internal const int SettingsWriteCompletedEventId = 1601;
-    internal const int SettingsWriteFailedEventId = 1602;
 
     /// <inheritdoc cref="ISettingsWriter.SetAsync(string, string, string)"/>
     public Task SetAsync(string section, string key, string value)
@@ -83,7 +81,7 @@ public class SettingsWriter(
 
     internal static void LogWriteStarted(ILogger<SettingsWriter> logger, string section, string path, int valueCount, bool vaultEnabled)
         => logger.LogInformation(
-            new EventId(SettingsWriteStartedEventId, "SettingsWriteStarted"),
+            Grid.Bot.Observability.LogEventCatalog.SettingsWriteStarted,
             "Settings write started for {section}; path: {path}; value count: {value_count}; Vault enabled: {vault_enabled}",
             section,
             path,
@@ -92,7 +90,7 @@ public class SettingsWriter(
 
     internal static void LogWriteCompleted(ILogger<SettingsWriter> logger, string section, int valueCount, string outcome)
         => logger.LogInformation(
-            new EventId(SettingsWriteCompletedEventId, "SettingsWriteCompleted"),
+            Grid.Bot.Observability.LogEventCatalog.SettingsWriteCompleted,
             "Settings write completed for {section}; value count: {value_count}; outcome: {outcome}",
             section,
             valueCount,
@@ -100,7 +98,7 @@ public class SettingsWriter(
 
     internal static void LogWriteFailed(ILogger<SettingsWriter> logger, string section, int valueCount, Exception exception)
         => logger.LogError(
-            new EventId(SettingsWriteFailedEventId, "SettingsWriteFailed"),
+            Grid.Bot.Observability.LogEventCatalog.SettingsWriteFailed,
             exception,
             "Settings write failed for {section}; value count: {value_count}; outcome: {outcome}",
             section,

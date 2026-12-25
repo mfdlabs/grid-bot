@@ -5,7 +5,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,7 +22,7 @@ using Xunit;
 
 using Grid.Bot;
 using Grid.Bot.Extensions;
-using Grid.Logging;
+using Grid.Bot.Observability;
 
 /// <summary>
 /// Tests the native logging and OTLP configuration.
@@ -100,6 +104,9 @@ public sealed class LoggingConfigurationTests
         Assert.Equal(activity.SpanId, record.SpanId);
         Assert.Equal("Processed 3 items", record.FormattedMessage);
         Assert.Equal(3, record.Attributes.Single(attribute => attribute.Key == "item_count").Value);
+        Assert.Equal("tests", record.Attributes.Single(attribute => attribute.Key == "component").Value);
+        Assert.Contains(record.Attributes, attribute => attribute.Key == "host.name");
+        Assert.Contains(record.Attributes, attribute => attribute.Key == "process.pid");
         Assert.True(options.IncludeScopes);
     }
 
@@ -201,6 +208,85 @@ public sealed class LoggingConfigurationTests
             "request https://[REDACTED]@example.test/?token=[REDACTED]",
             LogRedaction.RedactText("request https://user:password@example.test/?token=secret"));
         Assert.Equal(3, LogRedaction.RedactValue("item_count", 3));
+    }
+
+    /// <summary>
+    /// Verifies the OTLP HTTP exporter sends a payload to a reachable receiver.
+    /// </summary>
+    [Fact]
+    public async Task CreateLoggerOptions_ExportsOverHttpProtobuf()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var endpoint = (IPEndPoint)listener.LocalEndpoint;
+        var requestReceived = new TaskCompletionSource<byte[]>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var receiver = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            using var stream = client.GetStream();
+            using var request = new MemoryStream();
+            var buffer = new byte[4096];
+            var contentLength = -1;
+            var headerText = string.Empty;
+
+            while (contentLength < 0 || request.Length < headerText.Length + 4 + contentLength)
+            {
+                var read = await stream.ReadAsync(buffer);
+                if (read == 0)
+                    break;
+
+                request.Write(buffer, 0, read);
+                var bytes = request.ToArray();
+                headerText = System.Text.Encoding.ASCII.GetString(bytes);
+                var headerEnd = headerText.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                if (headerEnd >= 0)
+                {
+                    var contentLengthLine = headerText
+                        .Split("\r\n", StringSplitOptions.RemoveEmptyEntries)
+                        .Single(line => line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase));
+                    contentLength = int.Parse(contentLengthLine["Content-Length:".Length..].Trim());
+                }
+            }
+
+            var payloadStart = headerText.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4;
+            var payload = request.ToArray()[payloadStart..];
+            requestReceived.TrySetResult(payload);
+
+            var response = System.Text.Encoding.ASCII.GetBytes(
+                "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            await stream.WriteAsync(response);
+        });
+
+        var options = new TelemetryOptions
+        {
+            LoggingServiceName = "test-service",
+            LoggingOtlpEndpoint = $"http://127.0.0.1:{endpoint.Port}/v1/logs",
+            LoggingOtlpProtocol = TracingOtlpProtocol.HttpProtobuf,
+            LoggingOtlpScheduledDelayMilliseconds = 50,
+            LoggingOtlpExporterTimeoutMilliseconds = 5000,
+            LoggingOtlpRequestTimeoutMilliseconds = 5000
+        };
+
+        var loggerOptions = LogExportExtensions.CreateLoggerOptions(options, "test-version");
+        using (var provider = new OpenTelemetryLoggerProvider(
+            new TestOptionsMonitor<OpenTelemetryLoggerOptions>(loggerOptions)))
+        using (var activity = new Activity("otlp-http-log")
+            .SetIdFormat(ActivityIdFormat.W3C)
+            .Start())
+        {
+            provider.CreateLogger("tests").LogInformation("HTTP export {item_count}", 3);
+        }
+
+        var payload = await requestReceived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await receiver;
+
+        Assert.NotEmpty(payload);
+        Assert.Contains(
+            "test-service",
+            System.Text.Encoding.UTF8.GetString(payload),
+            StringComparison.Ordinal);
     }
 
     private sealed class CapturingProcessor(List<LogRecord> records) : BaseProcessor<LogRecord>

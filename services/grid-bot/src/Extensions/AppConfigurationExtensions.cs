@@ -17,7 +17,7 @@ using VaultSharp;
 using Grid.ProcessManagement;
 using Grid.ProcessManagement.Docker;
 using Grid.Bot.Utility;
-using Grid.Logging;
+using Grid.Bot.Observability;
 
 /// <summary>
 /// Extension methods for registering the application configuration.

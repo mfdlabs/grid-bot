@@ -26,7 +26,7 @@ public sealed class ClientSettingsFactoryLoggingTests
         ClientSettingsFactory.LogRefreshCompleted(logger, 3, TimeSpan.FromMilliseconds(12), "success");
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(ClientSettingsFactory.ClientSettingsRefreshCompletedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.ClientSettingsRefreshCompleted.Id, entry.EventId.Id);
         Assert.Equal(3, entry.Fields["application_count"]);
         Assert.Equal(12L, entry.Fields["duration_ms"]);
         Assert.Equal("success", entry.Fields["outcome"]);
@@ -44,7 +44,7 @@ public sealed class ClientSettingsFactoryLoggingTests
         ClientSettingsFactory.LogWriteFailed(logger, "Example", 2, exception);
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(ClientSettingsFactory.ClientSettingsWriteFailedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.ClientSettingsWriteFailed.Id, entry.EventId.Id);
         Assert.Equal("Example", entry.Fields["application"]);
         Assert.Equal(2, entry.Fields["setting_count"]);
         Assert.Same(exception, entry.Exception);

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 using VaultSharp.Core;
+using Grid.Bot.Observability;
 
 /// <summary>
 /// An <see cref="IConfigurationProvider"/> backed by one or more Vault KV v2 secrets.
@@ -46,6 +47,7 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
     public override void Load()
     {
         _source.Logger?.LogInformation(
+            LogEventCatalog.VaultLoadStarted,
             "Vault configuration load started; mount={mount}, secret_count={secret_count}, optional={optional}",
             _source.Mount,
             _source.Secrets.Count,
@@ -54,6 +56,7 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
         Data = ReadAll(throwOnError: !_source.Optional);
 
         _source.Logger?.LogInformation(
+            LogEventCatalog.VaultLoadCompleted,
             "Vault configuration load completed; mount={mount}, key_count={key_count}, outcome={outcome}",
             _source.Mount,
             Data.Count,
@@ -83,6 +86,7 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
             OnReload();
 
             _source.Logger?.LogInformation(
+                LogEventCatalog.VaultLoadCompleted,
                 "Vault configuration refresh completed; mount={mount}, key_count={key_count}, outcome={outcome}",
                 _source.Mount,
                 data.Count,
@@ -91,6 +95,7 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
         catch (Exception ex)
         {
             _source.Logger?.LogError(
+                LogEventCatalog.VaultRefreshFailed,
                 ex,
                 "Vault configuration refresh failed; mount={mount}, outcome={outcome}",
                 _source.Mount,
@@ -129,6 +134,7 @@ public class VaultConfigurationProvider : ConfigurationProvider, IDisposable
                 if (throwOnError) throw;
 
                 _source.Logger?.LogError(
+                    LogEventCatalog.VaultRefreshFailed,
                     ex,
                     "Vault configuration secret read failed; mount={mount}, path={path}, outcome={outcome}",
                     _source.Mount,

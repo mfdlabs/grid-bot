@@ -25,7 +25,7 @@ using ClientSettings;
 using Routes;
 using Middleware;
 using Extensions;
-using Grid.Logging;
+using Grid.Bot.Observability;
 using Grid.Bot;
 
 /// <summary>

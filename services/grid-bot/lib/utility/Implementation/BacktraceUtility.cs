@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 
 using Prometheus;
 using Grid.Bot.Metrics;
+using Grid.Bot.Observability;
 
 using Microsoft.Extensions.Options;
 
@@ -16,7 +17,6 @@ using Backtrace.Model;
 using Backtrace.Interfaces;
 
 using StructuredLogger = Microsoft.Extensions.Logging.ILogger;
-using StructuredEventId = Microsoft.Extensions.Logging.EventId;
 using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 /// <summary>
@@ -24,6 +24,8 @@ using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
 /// </summary>
 public class BacktraceUtility : IBacktraceUtility
 {
+
+
     private static string LogFileDirectory =>
         Environment.GetEnvironmentVariable("DEFAULT_LOG_FILE_DIRECTORY")
         ?? (Path.DirectorySeparatorChar == '/'
@@ -34,10 +36,6 @@ public class BacktraceUtility : IBacktraceUtility
     private readonly BacktraceClient _client;
 
     private static readonly Counter _uploadExceptionCounter = GridBotMetrics.Backtrace.Uploads;
-
-    internal const int ExceptionUploadEventId = 1400;
-    internal const int LogFileUploadEventId = 1401;
-    internal const int LogFileDeleteEventId = 1402;
 
     /// <summary>
     /// Construct a new instance of <see cref="BacktraceUtility"/>.
@@ -175,8 +173,7 @@ public class BacktraceUtility : IBacktraceUtility
     internal static void LogExceptionUpload(StructuredLogger logger, string outcome, Exception exception = null)
         => LogOperation(
             logger,
-            ExceptionUploadEventId,
-            "BacktraceExceptionUpload",
+            LogEventCatalog.ExceptionUpload,
             "exception_upload",
             0,
             false,
@@ -186,8 +183,7 @@ public class BacktraceUtility : IBacktraceUtility
     internal static void LogLogFileUpload(StructuredLogger logger, int fileCount, bool delete, string outcome, Exception exception = null)
         => LogOperation(
             logger,
-            LogFileUploadEventId,
-            "BacktraceLogFileUpload",
+            LogEventCatalog.LogFileUpload,
             "log_file_upload",
             fileCount,
             delete,
@@ -197,8 +193,7 @@ public class BacktraceUtility : IBacktraceUtility
     internal static void LogLogFileDelete(StructuredLogger logger, int fileCount, bool delete, string outcome, Exception exception = null)
         => LogOperation(
             logger,
-            LogFileDeleteEventId,
-            "BacktraceLogFileDelete",
+            LogEventCatalog.LogFileDelete,
             "log_file_delete",
             fileCount,
             delete,
@@ -207,8 +202,7 @@ public class BacktraceUtility : IBacktraceUtility
 
     private static void LogOperation(
         StructuredLogger logger,
-        int eventId,
-        string eventName,
+        Microsoft.Extensions.Logging.EventId eventId,
         string operation,
         int fileCount,
         bool delete,
@@ -225,7 +219,7 @@ public class BacktraceUtility : IBacktraceUtility
 
         logger.Log(
             exception is null ? StructuredLogLevel.Information : StructuredLogLevel.Error,
-            new StructuredEventId(eventId, eventName),
+            eventId,
             fields,
             exception,
             static (state, _) => $"Backtrace operation {state[0].Value} completed with outcome {state[3].Value}; file_count={state[1].Value}; delete={state[2].Value}");

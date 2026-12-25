@@ -1,4 +1,4 @@
-namespace Grid.Logging;
+namespace Grid.Bot.Observability;
 
 using System;
 using System.Collections.Generic;

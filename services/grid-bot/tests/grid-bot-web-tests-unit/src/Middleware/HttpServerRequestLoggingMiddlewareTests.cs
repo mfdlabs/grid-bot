@@ -45,8 +45,8 @@ public sealed class HttpServerRequestLoggingMiddlewareTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Debug, entry.Level);
-        Assert.Equal(HttpServerRequestLoggingMiddleware.RequestCompletedEventId, entry.EventId.Id);
-        Assert.Equal("RequestCompleted", entry.EventId.Name);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.HttpRequestCompleted.Id, entry.EventId.Id);
+        Assert.Equal("HttpRequestCompleted", entry.EventId.Name);
         Assert.Null(entry.Exception);
         Assert.Equal("GET", entry.Fields["method"]);
         Assert.Equal("/v1/items", entry.Fields["path"].ToString());
@@ -77,8 +77,8 @@ public sealed class HttpServerRequestLoggingMiddlewareTests
         var entry = Assert.Single(logger.Entries);
         Assert.Same(expected, actual);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(HttpServerRequestLoggingMiddleware.RequestFailedEventId, entry.EventId.Id);
-        Assert.Equal("RequestFailed", entry.EventId.Name);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.HttpRequestFailed.Id, entry.EventId.Id);
+        Assert.Equal("HttpRequestFailed", entry.EventId.Name);
         Assert.Same(expected, entry.Exception);
         Assert.False(entry.Fields.ContainsKey("query_string"));
         Assert.Equal("failure", entry.Fields["outcome"]);

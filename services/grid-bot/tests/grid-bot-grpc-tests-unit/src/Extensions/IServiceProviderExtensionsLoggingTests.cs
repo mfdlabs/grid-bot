@@ -27,7 +27,7 @@ public sealed class IServiceProviderExtensionsLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Equal(IServiceProviderExtensions.GrpcServerStartingEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.GrpcServerStarting.Id, entry.EventId.Id);
         Assert.Equal("GrpcServerStarting", entry.EventId.Name);
         Assert.Equal("http://+:5000", entry.Fields["endpoint"]);
         Assert.Equal(true, entry.Fields["tls_enabled"]);
@@ -47,7 +47,7 @@ public sealed class IServiceProviderExtensionsLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(IServiceProviderExtensions.GrpcServerTlsFallbackEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.GrpcServerTlsFallback.Id, entry.EventId.Id);
         Assert.Equal("http://+:5000", entry.Fields["endpoint"]);
         Assert.Equal(true, entry.Fields["tls_enabled"]);
         Assert.Equal("fallback", entry.Fields["outcome"]);

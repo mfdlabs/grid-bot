@@ -84,6 +84,29 @@ authorization values, webhook URLs, and private keys are emitted as
 `[REDACTED]`. Bearer tokens, URL credentials, and secret query parameters are
 also redacted from message text before file and OTLP export.
 
+Standard context fields include `host.name`, `process.pid`, `component`,
+`operation.name`, and `request.id` when available. Duration values should be
+logged as the structured `duration_ms` attribute. Stable event IDs and names
+are defined in `Grid.Bot.Observability.LogEventCatalog`; event-specific attributes are
+documented next to each catalog entry.
+
+Event IDs use reserved numeric ranges:
+
+| Range | Domain |
+| --- | --- |
+| `1000-1099` | Log export lifecycle |
+| `1100-1199` | Service lifecycle and configuration |
+| `1200-1299` | Requests and interactions |
+| `1300-1399` | Commands |
+| `1400-1499` | Grid jobs |
+| `1500-1599` | Vault |
+| `1600-1699` | External processes |
+| `1700-1799` | Telemetry health and fallback |
+
+Event IDs are append-only: do not reuse an ID or change the meaning of an
+existing event. Identifiers, message content, credentials, and scripts must
+not be added as event attributes unless explicitly approved as non-sensitive.
+
 Local sinks are independently configurable through the `Global` settings
 section:
 

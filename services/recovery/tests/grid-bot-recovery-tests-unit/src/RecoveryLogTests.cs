@@ -24,7 +24,7 @@ public sealed class RecoveryLogTests
         RecoveryLog.BotStart(logger, "failed", TimeSpan.FromMilliseconds(12), new InvalidOperationException("failure"));
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(RecoveryLog.BotStartEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.BotStart.Id, entry.EventId.Id);
         Assert.Equal("BotStart", entry.EventId.Name);
         Assert.Equal("start", entry.Fields["operation"]);
         Assert.Equal("failed", entry.Fields["outcome"]);
@@ -43,7 +43,7 @@ public sealed class RecoveryLogTests
         RecoveryLog.RunnerStartup(logger, "standalone", "dev");
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(RecoveryLog.RunnerStartupEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.RunnerStartup.Id, entry.EventId.Id);
         Assert.Equal("standalone", entry.Fields["mode"]);
         Assert.Equal("dev", entry.Fields["version"]);
     }
@@ -59,7 +59,7 @@ public sealed class RecoveryLogTests
         RecoveryLog.WebhookAlertCompleted(logger, "Bot Check Failure", 2, 204, "success");
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(RecoveryLog.WebhookAlertCompletedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.WebhookAlertCompleted.Id, entry.EventId.Id);
         Assert.Equal("WebhookAlertCompleted", entry.EventId.Name);
         Assert.Equal("Bot Check Failure", entry.Fields["topic"]);
         Assert.Equal(2, entry.Fields["attachment_count"]);
@@ -79,7 +79,7 @@ public sealed class RecoveryLogTests
         RecoveryLog.WebhookAlertFailed(logger, "Bot Check Failure", 0, exception);
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(RecoveryLog.WebhookAlertFailedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.WebhookAlertFailed.Id, entry.EventId.Id);
         Assert.Equal("Bot Check Failure", entry.Fields["topic"]);
         Assert.Equal(0, entry.Fields["attachment_count"]);
         Assert.Equal("failed", entry.Fields["outcome"]);
@@ -97,7 +97,7 @@ public sealed class RecoveryLogTests
         RecoveryLog.DiscordEventReceived(logger, "Warning", "Gateway", true);
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(RecoveryLog.DiscordEventReceivedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.DiscordEventReceived.Id, entry.EventId.Id);
         Assert.Equal("Warning", entry.Fields["severity"]);
         Assert.Equal("Gateway", entry.Fields["source"]);
         Assert.Equal(true, entry.Fields["ignored"]);
@@ -114,7 +114,7 @@ public sealed class RecoveryLogTests
         RecoveryLog.RecoveryCommandRejected(logger, "status");
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(RecoveryLog.RecoveryCommandRejectedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.RecoveryCommandRejected.Id, entry.EventId.Id);
         Assert.Equal("status", entry.Fields["command"]);
         Assert.Equal("maintenance", entry.Fields["outcome"]);
     }
@@ -130,7 +130,7 @@ public sealed class RecoveryLogTests
         RecoveryLog.RecoveryShardReady(logger, 3, true);
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(RecoveryLog.RecoveryShardReadyEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.RecoveryShardReady.Id, entry.EventId.Id);
         Assert.Equal((ulong)3, entry.Fields["shard_id"]);
         Assert.Equal(true, entry.Fields["first_ready"]);
     }

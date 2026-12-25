@@ -26,7 +26,7 @@ public sealed class SettingsWriterLoggingTests
         SettingsWriter.LogWriteStarted(logger, "Maintenance", "maintenance", 2, true);
 
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(SettingsWriter.SettingsWriteStartedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.SettingsWriteStarted.Id, entry.EventId.Id);
         Assert.Equal("SettingsWriteStarted", entry.EventId.Name);
         Assert.Equal("Maintenance", entry.Fields["section"]);
         Assert.Equal("maintenance", entry.Fields["path"]);
@@ -47,7 +47,7 @@ public sealed class SettingsWriterLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(SettingsWriter.SettingsWriteFailedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.SettingsWriteFailed.Id, entry.EventId.Id);
         Assert.Equal("Maintenance", entry.Fields["section"]);
         Assert.Equal(1, entry.Fields["value_count"]);
         Assert.DoesNotContain("value", entry.Fields.Keys);

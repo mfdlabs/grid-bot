@@ -28,7 +28,7 @@ using Commands;
 using ClientSettings;
 using UnifiedCommands.Public;
 
-using Grid.Logging;
+using Grid.Bot.Observability;
 using Grid.JobManagement;
 using Grid.PortManagement;
 using Grid.ProcessManagement;

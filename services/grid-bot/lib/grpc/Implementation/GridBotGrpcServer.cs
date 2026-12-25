@@ -12,6 +12,7 @@ using Grid.Bot.Metrics;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
+using Grid.Bot.Observability;
 
 using Discord;
 using Discord.WebSocket;
@@ -46,18 +47,13 @@ public class GridBotGrpcServer(
     ILogger<GridBotGrpcServer> logger
 ) : GridBotAPI.GridBotAPIBase
 {
+
+
     private readonly DiscordShardedClient _client = client ?? throw new ArgumentNullException(nameof(client));
     private readonly IOptionsMonitor<MaintenanceOptions> _maintenanceOptions = maintenanceOptions ?? throw new ArgumentNullException(nameof(maintenanceOptions));
     private readonly ISettingsWriter _settingsWriter = settingsWriter ?? throw new ArgumentNullException(nameof(settingsWriter));
     private readonly IOptionsMonitor<DiscordOptions> _discordOptions = discordOptions ?? throw new ArgumentNullException(nameof(discordOptions));
     private readonly ILogger<GridBotGrpcServer> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-
-    internal const int CheckHealthStartedEventId = 1505;
-    internal const int CheckHealthCompletedEventId = 1506;
-    internal const int CheckHealthFailedEventId = 1507;
-    internal const int SetStatusStartedEventId = 1508;
-    internal const int SetStatusCompletedEventId = 1509;
-    internal const int SetStatusFailedEventId = 1510;
 
     private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
 
@@ -74,13 +70,13 @@ public class GridBotGrpcServer(
     public override Task<CheckHealthResponse> CheckHealth(Empty request, ServerCallContext context)
     {
         _grpcServerRequestCounter.Inc();
-        LogRequestStarted(_logger, CheckHealthStartedEventId, "CheckHealth", context?.Peer);
+        LogRequestStarted(_logger, "CheckHealth", context?.Peer);
 
         var response = new CheckHealthResponse();
 
         if (_client.LoginState == LoginState.LoggedOut || _client.LoginState == LoginState.LoggingOut || _client.LoginState == LoginState.LoggingIn)
         {
-            LogRequestCompleted(_logger, CheckHealthCompletedEventId, "CheckHealth", context?.Peer, "unavailable");
+            LogRequestCompleted(_logger, "CheckHealth", context?.Peer, "unavailable");
             return Task.FromResult(response);
         }
 
@@ -89,13 +85,13 @@ public class GridBotGrpcServer(
             response.Status = _client.Status.ToString();
             response.Latency = _client.Latency;
             response.Shards.AddRange(_client.Shards.Select(x => x.ShardId.ToString()).ToList());
-            LogRequestCompleted(_logger, CheckHealthCompletedEventId, "CheckHealth", context?.Peer, "success");
+            LogRequestCompleted(_logger, "CheckHealth", context?.Peer, "success");
         }
         catch (Exception ex)
         {
             response.Status = "error";
             response.Latency = 0;
-            LogRequestFailed(_logger, CheckHealthFailedEventId, "CheckHealth", context?.Peer, ex);
+            LogRequestFailed(_logger, "CheckHealth", context?.Peer, ex);
         }
 
         return Task.FromResult(response);
@@ -105,7 +101,7 @@ public class GridBotGrpcServer(
     public override async Task<Empty> SetStatus(SetStatusRequest request, ServerCallContext context)
     {
         _grpcServerSetStatusRequestCounter.Inc();
-        LogRequestStarted(_logger, SetStatusStartedEventId, "SetStatus", context?.Peer);
+        LogRequestStarted(_logger, "SetStatus", context?.Peer);
 
         try
         {
@@ -131,23 +127,22 @@ public class GridBotGrpcServer(
                     _client.SetGameAsync(_discordSettings.BotStatusMessage);
             }
 
-            LogRequestCompleted(_logger, SetStatusCompletedEventId, "SetStatus", context?.Peer, "success");
+            LogRequestCompleted(_logger, "SetStatus", context?.Peer, "success");
             return new Empty();
         }
         catch (Exception ex)
         {
-            LogRequestFailed(_logger, SetStatusFailedEventId, "SetStatus", context?.Peer, ex);
+            LogRequestFailed(_logger, "SetStatus", context?.Peer, ex);
             throw;
         }
     }
 
     internal static void LogRequestStarted(
         ILogger<GridBotGrpcServer> logger,
-        int eventId,
         string method,
         string peer)
         => logger.LogInformation(
-            new EventId(eventId, $"{method}Started"),
+            LogEventCatalog.GrpcRequest(method, "Started"),
             "gRPC request started for {grpc_method}; peer: {peer}; outcome: {outcome}",
             method,
             peer ?? "unknown",
@@ -155,12 +150,11 @@ public class GridBotGrpcServer(
 
     internal static void LogRequestCompleted(
         ILogger<GridBotGrpcServer> logger,
-        int eventId,
         string method,
         string peer,
         string outcome)
         => logger.LogInformation(
-            new EventId(eventId, $"{method}Completed"),
+            LogEventCatalog.GrpcRequest(method, "Completed"),
             "gRPC request completed for {grpc_method}; peer: {peer}; outcome: {outcome}",
             method,
             peer ?? "unknown",
@@ -168,12 +162,11 @@ public class GridBotGrpcServer(
 
     internal static void LogRequestFailed(
         ILogger<GridBotGrpcServer> logger,
-        int eventId,
         string method,
         string peer,
         Exception exception)
         => logger.LogError(
-            new EventId(eventId, $"{method}Failed"),
+            LogEventCatalog.GrpcRequest(method, "Failed"),
             exception,
             "gRPC request failed for {grpc_method}; peer: {peer}; outcome: {outcome}",
             method,

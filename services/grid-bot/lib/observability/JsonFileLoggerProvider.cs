@@ -1,4 +1,4 @@
-namespace Grid.Logging;
+namespace Grid.Bot.Observability;
 
 using System;
 using System.Collections.Generic;
@@ -258,6 +258,7 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
             };
 
             AddState(record, state);
+            LogContext.Enrich(record, categoryName);
 
             var scopes = new List<object>();
             provider._scopeProvider.ForEachScope((scope, values) => values.Add(Normalize(scope)), scopes);

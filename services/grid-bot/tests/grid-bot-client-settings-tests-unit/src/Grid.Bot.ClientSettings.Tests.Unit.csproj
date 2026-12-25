@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../lib/observability/Grid.Bot.Observability.csproj" />
     <ProjectReference Include="../../../lib/client-settings/Grid.Bot.ClientSettings.csproj" />
   </ItemGroup>
 

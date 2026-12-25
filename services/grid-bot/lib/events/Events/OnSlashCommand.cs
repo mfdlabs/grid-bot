@@ -66,12 +66,6 @@ public class OnInteraction(
     private readonly IOptionsMonitor<CommandsOptions> _commandsOptions = commandsOptions ?? throw new ArgumentNullException(nameof(commandsOptions));
     private readonly ILogger<OnInteraction> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-    internal const int InteractionRejectedEventId = 1105;
-    internal const int InteractionStartedEventId = 1106;
-    internal const int InteractionTimedOutEventId = 1107;
-    internal const int InteractionFailedEventId = 1108;
-    internal const int InteractionCompletedEventId = 1109;
-
     /// <summary>
     /// Creates each registered command's metric series at zero, so the first execution of a command is counted by increase().
     /// </summary>
@@ -242,20 +236,20 @@ public class OnInteraction(
 
     internal static void LogRejected(ILogger logger, string commandName, string interactionType, string rejectionReason, ulong userId, ulong channelId, ulong? guildId, long durationMs)
         => logger.LogWarning(
-            new EventId(InteractionRejectedEventId, "InteractionRejected"),
+            Grid.Bot.Observability.LogEventCatalog.InteractionRejected,
             "Interaction rejected {command_name} {interaction_type} {outcome} {rejection_reason} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
             commandName, interactionType, MetricOutcomes.Rejected, rejectionReason, userId, channelId, guildId, durationMs);
 
     internal static void LogStarted(ILogger logger, string commandName, string interactionType, ulong userId, ulong channelId, ulong? guildId, long durationMs)
         => logger.LogInformation(
-            new EventId(InteractionStartedEventId, "InteractionStarted"),
+            Grid.Bot.Observability.LogEventCatalog.InteractionStarted,
             "Interaction started {command_name} {interaction_type} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
             commandName, interactionType, "started", userId, channelId, guildId, durationMs);
 
     internal static void LogTimeout(ILogger logger, string commandName, string interactionType, ulong userId, ulong channelId, ulong? guildId, long durationMs, Exception exception = null)
         => logger.Log(
             LogLevel.Warning,
-            new EventId(InteractionTimedOutEventId, "InteractionTimedOut"),
+            Grid.Bot.Observability.LogEventCatalog.InteractionTimedOut,
             exception,
             "Interaction timed out {command_name} {interaction_type} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
             commandName, interactionType, MetricOutcomes.Timeout, userId, channelId, guildId, durationMs);
@@ -263,14 +257,14 @@ public class OnInteraction(
     internal static void LogFailure(ILogger logger, string commandName, string interactionType, string outcome, ulong userId, ulong channelId, ulong? guildId, long durationMs, Exception exception = null)
         => logger.Log(
             LogLevel.Error,
-            new EventId(InteractionFailedEventId, "InteractionFailed"),
+            Grid.Bot.Observability.LogEventCatalog.InteractionFailed,
             exception,
             "Interaction failed {command_name} {interaction_type} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
             commandName, interactionType, outcome, userId, channelId, guildId, durationMs);
 
     internal static void LogCompletion(ILogger logger, string commandName, string interactionType, string outcome, ulong userId, ulong channelId, ulong? guildId, long durationMs)
         => logger.LogInformation(
-            new EventId(InteractionCompletedEventId, "InteractionCompleted"),
+            Grid.Bot.Observability.LogEventCatalog.InteractionCompleted,
             "Interaction completed {command_name} {interaction_type} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
             commandName, interactionType, outcome, userId, channelId, guildId, durationMs);
 }

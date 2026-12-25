@@ -27,8 +27,8 @@ public sealed class BacktraceUtilityLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Equal(BacktraceUtility.ExceptionUploadEventId, entry.EventId.Id);
-        Assert.Equal("BacktraceExceptionUpload", entry.EventId.Name);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.ExceptionUpload.Id, entry.EventId.Id);
+        Assert.Equal("ExceptionUpload", entry.EventId.Name);
         Assert.Equal("exception_upload", entry.Fields["operation"]);
         Assert.Equal(0, entry.Fields["file_count"]);
         Assert.Equal(false, entry.Fields["delete"]);
@@ -49,7 +49,7 @@ public sealed class BacktraceUtilityLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(BacktraceUtility.LogFileUploadEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.LogFileUpload.Id, entry.EventId.Id);
         Assert.Equal("log_file_upload", entry.Fields["operation"]);
         Assert.Equal(3, entry.Fields["file_count"]);
         Assert.Equal(true, entry.Fields["delete"]);
@@ -69,8 +69,8 @@ public sealed class BacktraceUtilityLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Equal(BacktraceUtility.LogFileDeleteEventId, entry.EventId.Id);
-        Assert.Equal("BacktraceLogFileDelete", entry.EventId.Name);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.LogFileDelete.Id, entry.EventId.Id);
+        Assert.Equal("LogFileDelete", entry.EventId.Name);
         Assert.Equal("log_file_delete", entry.Fields["operation"]);
         Assert.Equal(1, entry.Fields["file_count"]);
         Assert.Equal(true, entry.Fields["delete"]);

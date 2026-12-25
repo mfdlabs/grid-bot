@@ -1,3 +1,4 @@
+
 namespace Grid.Bot.Events;
 
 using System;
@@ -45,8 +46,6 @@ public class OnInteractionExecuted(
     private readonly IOptionsMonitor<DiscordRolesOptions> _discordRolesOptions = discordRolesOptions ?? throw new ArgumentNullException(nameof(discordRolesOptions));
 
     private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
-
-    internal const int InteractionExecutedEventId = 1101;
 
     private readonly ILogger<OnInteractionExecuted> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IBacktraceUtility _backtraceUtility = backtraceUtility ?? throw new ArgumentNullException(nameof(backtraceUtility));
@@ -176,7 +175,7 @@ public class OnInteractionExecuted(
         ulong? guildId)
         => logger.Log(
             level,
-            new EventId(InteractionExecutedEventId, "InteractionExecuted"),
+            Grid.Bot.Observability.LogEventCatalog.InteractionExecuted,
             "Interaction command executed {command_name} {command_type} {result} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id}",
             commandName,
             "interaction",

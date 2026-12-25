@@ -39,7 +39,7 @@ public sealed class UnhandledExceptionMiddlewareTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(UnhandledExceptionMiddleware.UnhandledExceptionEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.UnhandledException.Id, entry.EventId.Id);
         Assert.Equal("UnhandledException", entry.EventId.Name);
         Assert.Same(expected, entry.Exception);
         Assert.Equal(StatusCodes.Status500InternalServerError, context.Response.StatusCode);

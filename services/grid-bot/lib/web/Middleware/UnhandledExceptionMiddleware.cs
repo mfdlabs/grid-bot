@@ -12,10 +12,10 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 public class UnhandledExceptionMiddleware : HttpServerMiddlewareBase
 {
+
+
     private readonly RequestDelegate _NextHandler;
     private readonly ILogger<UnhandledExceptionMiddleware> _Logger;
-
-    internal const int UnhandledExceptionEventId = 1002;
 
     /// <summary>
     /// Initializes a new <see cref="UnhandledExceptionMiddleware"/>.
@@ -50,7 +50,7 @@ public class UnhandledExceptionMiddleware : HttpServerMiddlewareBase
 
             context.Response.ContentType = "text/plain";
             _Logger.LogError(
-                new EventId(UnhandledExceptionEventId, "UnhandledException"),
+                Grid.Bot.Observability.LogEventCatalog.UnhandledException,
                 ex,
                 "Unhandled exception {method} {path} {route} {status_code} {outcome}",
                 context.Request.Method,

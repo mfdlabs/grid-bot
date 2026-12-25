@@ -7,14 +7,14 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 
 using Microsoft.Extensions.Logging;
+using Grid.Bot.Observability;
 
 /// <summary>
 /// Middleware for logging HTTP requests.
 /// </summary>
 public sealed class HttpServerRequestLoggingMiddleware : HttpServerMiddlewareBase
 {
-    internal const int RequestCompletedEventId = 1000;
-    internal const int RequestFailedEventId = 1001;
+
 
     private readonly RequestDelegate _next;
     private readonly ILogger<HttpServerRequestLoggingMiddleware> _logger;
@@ -51,7 +51,7 @@ public sealed class HttpServerRequestLoggingMiddleware : HttpServerMiddlewareBas
 
             LogRequest(
                 LogLevel.Debug,
-                RequestCompletedEventId,
+                LogEventCatalog.HttpRequestCompleted,
                 context,
                 latency.ElapsedMilliseconds,
                 "success");
@@ -60,7 +60,7 @@ public sealed class HttpServerRequestLoggingMiddleware : HttpServerMiddlewareBas
         {
             LogRequest(
                 LogLevel.Error,
-                RequestFailedEventId,
+                LogEventCatalog.HttpRequestFailed,
                 context,
                 latency.ElapsedMilliseconds,
                 "failure",
@@ -72,7 +72,7 @@ public sealed class HttpServerRequestLoggingMiddleware : HttpServerMiddlewareBas
 
     private void LogRequest(
         LogLevel level,
-        int eventId,
+        EventId eventId,
         HttpContext context,
         long durationMilliseconds,
         string outcome,
@@ -88,7 +88,7 @@ public sealed class HttpServerRequestLoggingMiddleware : HttpServerMiddlewareBas
         {
             _logger.Log(
                 level,
-                new EventId(eventId, GetEventName(eventId)),
+                eventId,
                 exception,
                 message + " {query_string} {route} {status_code} {duration_ms} {outcome}",
                 context.Request.Method,
@@ -103,7 +103,7 @@ public sealed class HttpServerRequestLoggingMiddleware : HttpServerMiddlewareBas
         {
             _logger.Log(
                 level,
-                new EventId(eventId, GetEventName(eventId)),
+                eventId,
                 exception,
                 message + " {route} {status_code} {duration_ms} {outcome}",
                 context.Request.Method,
@@ -115,6 +115,4 @@ public sealed class HttpServerRequestLoggingMiddleware : HttpServerMiddlewareBas
         }
     }
 
-    private static string GetEventName(int eventId)
-        => eventId == RequestCompletedEventId ? "RequestCompleted" : "RequestFailed";
 }

@@ -32,7 +32,6 @@ using Grid.Bot.Telemetry;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
-using StructuredEventId = Microsoft.Extensions.Logging.EventId;
 using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 
@@ -59,9 +58,8 @@ using InteractionModuleBase = Discord.Interactions.InteractionModuleBase;
 /// </summary>
 public partial class ExecuteScript
 {
-    internal const int ScriptRejectedEventId = 1300;
-    internal const int ScriptFailedEventId = 1301;
-    internal const int ScriptCompletedEventId = 1302;
+
+
 
     /// <summary>
     /// Represents the metadata returned by the lua-vm script.
@@ -991,7 +989,7 @@ public partial class ExecuteScript
 
         logger.Log(
             StructuredLogLevel.Warning,
-            new StructuredEventId(ScriptRejectedEventId, "ScriptRejected"),
+            Grid.Bot.Observability.LogEventCatalog.ScriptRejected,
             fields,
             null,
             static (_, _) => "Script rejected");
@@ -1014,7 +1012,7 @@ public partial class ExecuteScript
     {
         logger.Log(
             StructuredLogLevel.Error,
-            new StructuredEventId(ScriptFailedEventId, "ScriptFailed"),
+            Grid.Bot.Observability.LogEventCatalog.ScriptFailed,
             CreateLifecycleFields(outcome, source, contextType, duration, scriptHash),
             exception,
             static (_, _) => "Script failed");
@@ -1036,7 +1034,7 @@ public partial class ExecuteScript
     {
         logger.Log(
             StructuredLogLevel.Information,
-            new StructuredEventId(ScriptCompletedEventId, "ScriptCompleted"),
+            Grid.Bot.Observability.LogEventCatalog.ScriptCompleted,
             CreateLifecycleFields(outcome, source, contextType, duration, scriptHash),
             null,
             static (_, _) => "Script completed");

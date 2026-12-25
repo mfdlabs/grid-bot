@@ -33,7 +33,7 @@ public sealed class ExecuteScriptLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
-        Assert.Equal(ExecuteScript.ScriptRejectedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.ScriptRejected.Id, entry.EventId.Id);
         Assert.Equal("ScriptRejected", entry.EventId.Name);
         Assert.Equal("rejected", entry.Fields["outcome"]);
         Assert.Equal("interaction", entry.Fields["source"]);
@@ -62,7 +62,7 @@ public sealed class ExecuteScriptLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(ExecuteScript.ScriptFailedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.ScriptFailed.Id, entry.EventId.Id);
         Assert.Equal("exception", entry.Fields["outcome"]);
         Assert.Equal(8L, entry.Fields["duration_ms"]);
         Assert.DoesNotContain("script", entry.Fields.Keys, StringComparer.OrdinalIgnoreCase);
@@ -86,7 +86,7 @@ public sealed class ExecuteScriptLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Equal(ExecuteScript.ScriptCompletedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.ScriptCompleted.Id, entry.EventId.Id);
         Assert.Equal("ScriptCompleted", entry.EventId.Name);
         Assert.Equal("success", entry.Fields["outcome"]);
         Assert.Equal(4L, entry.Fields["duration_ms"]);

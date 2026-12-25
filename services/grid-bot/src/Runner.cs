@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using Grid.Bot.Metrics;
+using Grid.Bot.Observability;
 
 using Web;
 using Grpc;
@@ -77,6 +78,7 @@ internal static class Runner
         var gitBranch = metadataAttributes.FirstOrDefault(a => a.Key == "GitBranch")?.Value ?? "Unknown";
 
         logger.LogInformation(
+            LogEventCatalog.ServiceStarting,
             "Starting Grid.Bot; version={version}, build_timestamp={build_timestamp}, git_hash={git_hash}, git_branch={git_branch}",
             informationalVersion,
             buildTimeStamp,

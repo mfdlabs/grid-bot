@@ -27,8 +27,8 @@ public sealed class CommandExecutionLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
-        Assert.Equal(Grid.Bot.Events.OnMessage.CommandRejectedEventId, entry.EventId.Id);
-        Assert.Equal("CommandRejected", entry.EventId.Name);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.MessageCommandRejected.Id, entry.EventId.Id);
+        Assert.Equal("MessageCommandRejected", entry.EventId.Name);
         Assert.Equal("status", entry.Fields["command_name"]);
         Assert.Equal("rejected", entry.Fields["outcome"]);
         Assert.Equal("maintenance", entry.Fields["rejection_reason"]);
@@ -49,7 +49,7 @@ public sealed class CommandExecutionLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(Grid.Bot.Events.OnMessage.CommandFailedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.MessageCommandFailed.Id, entry.EventId.Id);
         Assert.Equal("exception", entry.Fields["outcome"]);
         Assert.Equal(8L, entry.Fields["duration_ms"]);
         Assert.Same(exception, entry.Exception);
@@ -67,7 +67,7 @@ public sealed class CommandExecutionLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Equal(Grid.Bot.Events.OnMessage.CommandCompletedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.MessageCommandCompleted.Id, entry.EventId.Id);
         Assert.Equal("success", entry.Fields["outcome"]);
         Assert.Equal((ulong)11, entry.Fields["discord_user_id"]);
         Assert.Equal((ulong)22, entry.Fields["discord_channel_id"]);
@@ -94,7 +94,7 @@ public sealed class CommandExecutionLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Equal(OnCommandExecuted.CommandExecutedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.CommandExecuted.Id, entry.EventId.Id);
         Assert.Equal("CommandExecuted", entry.EventId.Name);
         Assert.Equal("status", entry.Fields["command_name"]);
         Assert.Equal("text", entry.Fields["command_type"]);
@@ -125,7 +125,7 @@ public sealed class CommandExecutionLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
-        Assert.Equal(OnInteractionExecuted.InteractionExecutedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.InteractionExecuted.Id, entry.EventId.Id);
         Assert.Equal("InteractionExecuted", entry.EventId.Name);
         Assert.Equal("ban", entry.Fields["command_name"]);
         Assert.Equal("interaction", entry.Fields["command_type"]);
@@ -148,7 +148,7 @@ public sealed class CommandExecutionLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
-        Assert.Equal(OnInteraction.InteractionRejectedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.InteractionRejected.Id, entry.EventId.Id);
         Assert.Equal("InteractionRejected", entry.EventId.Name);
         Assert.Equal("ban", entry.Fields["command_name"]);
         Assert.Equal("ApplicationCommand", entry.Fields["interaction_type"]);
@@ -169,7 +169,7 @@ public sealed class CommandExecutionLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Equal(OnInteraction.InteractionStartedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.InteractionStarted.Id, entry.EventId.Id);
         Assert.Equal("started", entry.Fields["outcome"]);
         Assert.Equal(2L, entry.Fields["duration_ms"]);
         Assert.Null(entry.Fields["discord_guild_id"]);
@@ -188,7 +188,7 @@ public sealed class CommandExecutionLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(OnInteraction.InteractionFailedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.InteractionFailed.Id, entry.EventId.Id);
         Assert.Equal("exception", entry.Fields["outcome"]);
         Assert.Equal(8L, entry.Fields["duration_ms"]);
         Assert.Same(exception, entry.Exception);
@@ -206,7 +206,7 @@ public sealed class CommandExecutionLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Equal(OnInteraction.InteractionCompletedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.InteractionCompleted.Id, entry.EventId.Id);
         Assert.Equal("success", entry.Fields["outcome"]);
         Assert.Equal((ulong)11, entry.Fields["discord_user_id"]);
         Assert.Equal((ulong)22, entry.Fields["discord_channel_id"]);

@@ -85,10 +85,6 @@ public partial class OnMessage(
 
     private readonly Counter _totalMessagesProcessed = GridBotMetrics.Messages.Processed;
 
-    internal const int CommandRejectedEventId = 1102;
-    internal const int CommandFailedEventId = 1103;
-    internal const int CommandCompletedEventId = 1104;
-
     /// <summary>
     /// Initialize the event handler.
     /// </summary>
@@ -380,7 +376,7 @@ public partial class OnMessage(
         string guildId,
         long durationMs)
         => logger.LogWarning(
-            new EventId(CommandRejectedEventId, "CommandRejected"),
+            Grid.Bot.Observability.LogEventCatalog.MessageCommandRejected,
             "Text command rejected {command_name} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms} {rejection_reason}",
             commandName,
             MetricOutcomes.Rejected,
@@ -401,7 +397,7 @@ public partial class OnMessage(
         Exception exception = null)
         => logger.Log(
             LogLevel.Error,
-            new EventId(CommandFailedEventId, "CommandFailed"),
+            Grid.Bot.Observability.LogEventCatalog.MessageCommandFailed,
             exception,
             "Text command failed {command_name} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
             commandName,
@@ -420,7 +416,7 @@ public partial class OnMessage(
         string guildId,
         long durationMs)
         => logger.LogInformation(
-            new EventId(CommandCompletedEventId, "CommandCompleted"),
+            Grid.Bot.Observability.LogEventCatalog.MessageCommandCompleted,
             "Text command completed {command_name} {outcome} {discord_user_id} {discord_channel_id} {discord_guild_id} {duration_ms}",
             commandName,
             outcome,

@@ -23,11 +23,11 @@ public sealed class GridBotGrpcServerLoggingTests
     {
         var logger = new CapturingLogger();
 
-        GridBotGrpcServer.LogRequestStarted(logger, GridBotGrpcServer.CheckHealthStartedEventId, "CheckHealth", "ipv4:127.0.0.1:5000");
+        GridBotGrpcServer.LogRequestStarted(logger, "CheckHealth", "ipv4:127.0.0.1:5000");
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Equal(GridBotGrpcServer.CheckHealthStartedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.CheckHealthStarted.Id, entry.EventId.Id);
         Assert.Equal("CheckHealthStarted", entry.EventId.Name);
         Assert.Equal("CheckHealth", entry.Fields["grpc_method"]);
         Assert.Equal("ipv4:127.0.0.1:5000", entry.Fields["peer"]);
@@ -43,11 +43,11 @@ public sealed class GridBotGrpcServerLoggingTests
         var logger = new CapturingLogger();
         var exception = new InvalidOperationException("request failed");
 
-        GridBotGrpcServer.LogRequestFailed(logger, GridBotGrpcServer.SetStatusFailedEventId, "SetStatus", null, exception);
+        GridBotGrpcServer.LogRequestFailed(logger, "SetStatus", null, exception);
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(GridBotGrpcServer.SetStatusFailedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.SetStatusFailed.Id, entry.EventId.Id);
         Assert.Equal("SetStatusFailed", entry.EventId.Name);
         Assert.Equal("SetStatus", entry.Fields["grpc_method"]);
         Assert.Equal("unknown", entry.Fields["peer"]);

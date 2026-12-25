@@ -21,6 +21,8 @@ using ProcessManagement.Core;
 /// </summary>
 public class NoopJobManager : IJobManager
 {
+
+
     private static readonly NoopJobManager _singleton = new();
 
     /// <summary>
@@ -91,9 +93,6 @@ public class JobManager : IJobManager
 {
     private readonly IJobManagerGridServer _jobManager;
     private readonly ILogger<JobManager> _logger;
-
-    internal const int GridJobAcquiredEventId = 1200;
-    internal const int GridJobClosedEventId = 1201;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JobManager"/> class.
@@ -253,7 +252,7 @@ public class JobManager : IJobManager
 
         logger.Log(
             level,
-            new EventId(GridJobAcquiredEventId, "GridJobAcquired"),
+            Grid.Bot.Observability.LogEventCatalog.GridJobAcquired,
             exception,
             "Grid job acquired {grid_job_id} {outcome} {rejection_reason} {wait_for_ready_instance} {add_to_active_jobs} {duration_ms}",
             jobId,
@@ -273,7 +272,7 @@ public class JobManager : IJobManager
         Exception exception = null)
         => logger.Log(
             outcome == MetricOutcomes.Exception ? LogLevel.Error : LogLevel.Information,
-            new EventId(GridJobClosedEventId, "GridJobClosed"),
+            Grid.Bot.Observability.LogEventCatalog.GridJobClosed,
             exception,
             "Grid job closed {grid_job_id} {outcome} {remove_from_active_jobs} {duration_ms}",
             jobId,

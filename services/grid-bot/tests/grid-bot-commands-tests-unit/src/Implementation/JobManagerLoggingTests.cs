@@ -34,7 +34,7 @@ public sealed class JobManagerLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
-        Assert.Equal(JobManager.GridJobAcquiredEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.GridJobAcquired.Id, entry.EventId.Id);
         Assert.Equal("GridJobAcquired", entry.EventId.Name);
         Assert.Equal("job-123", entry.Fields["grid_job_id"]);
         Assert.Equal("rejected", entry.Fields["outcome"]);
@@ -57,7 +57,7 @@ public sealed class JobManagerLoggingTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(JobManager.GridJobClosedEventId, entry.EventId.Id);
+        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.GridJobClosed.Id, entry.EventId.Id);
         Assert.Equal("exception", entry.Fields["outcome"]);
         Assert.Equal(true, entry.Fields["remove_from_active_jobs"]);
         Assert.Equal(8L, entry.Fields["duration_ms"]);
