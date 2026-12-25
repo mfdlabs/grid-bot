@@ -27,6 +27,10 @@ public sealed class TypeFileAnalyzerTests
     /// <summary>
     /// Checks filenames for each top-level type kind.
     /// </summary>
+    /// <param name="source">The declaration to analyze.</param>
+    /// <param name="path">The source filename.</param>
+    /// <param name="expectWarning">Whether a warning is expected.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("class Widget {}", "Widget.cs", false)]
     [InlineData("class Widget {}", "widget.cs", true)]
@@ -50,6 +54,10 @@ public sealed class TypeFileAnalyzerTests
     /// <summary>
     /// Checks partial filenames and their PascalCase suffixes.
     /// </summary>
+    /// <param name="source">The declaration to analyze.</param>
+    /// <param name="path">The source filename.</param>
+    /// <param name="expectWarning">Whether a warning is expected.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("partial class Widget {}", "Widget.cs", false)]
     [InlineData("partial class Widget {}", "Widget.Inner.cs", false)]
@@ -69,6 +77,9 @@ public sealed class TypeFileAnalyzerTests
     /// <summary>
     /// Checks distinct top-level types without counting nested types or repeated partial declarations.
     /// </summary>
+    /// <param name="source">The declarations to analyze.</param>
+    /// <param name="expected">The expected number of diagnostics.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("class Widget {} class Other {}", 1)]
     [InlineData("class Widget {} delegate void Other(); enum Third { A }", 2)]
@@ -84,8 +95,46 @@ public sealed class TypeFileAnalyzerTests
     }
 
     /// <summary>
+    /// Checks that the filename-matching type is retained regardless of declaration order.
+    /// </summary>
+    /// <param name="source">The declarations to analyze.</param>
+    /// <param name="path">The source filename.</param>
+    /// <param name="expected">The identifiers expected to receive warnings.</param>
+    /// <returns>A task representing the test.</returns>
+    [Theory]
+    [InlineData("class Widget {} class Other {}", "Widget.cs", "Other")]
+    [InlineData("class Other {} class Widget {}", "Widget.cs", "Other")]
+    [InlineData("class Other {} class Widget {} class Third {}", "Widget.cs", "Other,Third")]
+    [InlineData("class Other {} partial class Widget {}", "Widget.Partial.cs", "Other")]
+    [InlineData("class First {} class Second {}", "Widget.cs", "Second")]
+    [InlineData("namespace A { class Widget {} } namespace B { class Widget {} }", "Widget.cs", "Widget")]
+    public async Task MatchingTypeIsNotAskedToMove(string source, string path, string expected)
+    {
+        var diagnostics = await Analyze(source, path);
+        var identifiers = diagnostics.Where(diagnostic => diagnostic.Id == "GRID005")
+            .Select(diagnostic => source.Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length));
+
+        Assert.Equal(expected, string.Join(",", identifiers));
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "GRID006");
+    }
+
+    /// <summary>
+    /// Checks that a single mismatched type receives a filename warning, not a move warning.
+    /// </summary>
+    /// <returns>A task representing the test.</returns>
+    [Fact]
+    public async Task SingleMismatchedTypeRequiresFilenameChange()
+    {
+        var diagnostics = await Analyze("class Widget {}", "Other.cs");
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("GRID006", diagnostic.Id);
+    }
+
+    /// <summary>
     /// Ignores generated files.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task GeneratedFilesAreIgnored()
     {
@@ -97,6 +146,7 @@ public sealed class TypeFileAnalyzerTests
     /// <summary>
     /// Ensures analyzer source follows its own type and filename conventions.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task AnalyzerSourceFollowsFileConventions()
     {

@@ -20,11 +20,14 @@ public sealed class UsingDirectiveAnalyzerTests
     {
         private readonly bool _includeProjectReferences;
 
+        /// <summary>Creates project-reference analyzer options.</summary>
+        /// <param name="includeProjectReferences">Whether project references are available.</param>
         public ProjectOptions(bool includeProjectReferences)
         {
             _includeProjectReferences = includeProjectReferences;
         }
 
+        /// <inheritdoc />
         public override bool TryGetValue(string key, out string value)
         {
             value = _includeProjectReferences && key == "build_property.GridBotProjectAssemblies" ? "Project.Lib" : null;
@@ -36,15 +39,20 @@ public sealed class UsingDirectiveAnalyzerTests
     {
         private readonly AnalyzerConfigOptions _options;
 
+        /// <inheritdoc />
         public override AnalyzerConfigOptions GlobalOptions => _options;
 
+        /// <summary>Creates a provider for project-reference analyzer options.</summary>
+        /// <param name="includeProjectReferences">Whether project references are available.</param>
         public ProjectOptionsProvider(bool includeProjectReferences = true)
         {
             _options = new ProjectOptions(includeProjectReferences);
         }
 
+        /// <inheritdoc />
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => _options;
 
+        /// <inheritdoc />
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => _options;
     }
 
@@ -85,6 +93,9 @@ public sealed class UsingDirectiveAnalyzerTests
     /// <summary>
     /// Checks using name lengths within each group.
     /// </summary>
+    /// <param name="source">The using directives to analyze.</param>
+    /// <param name="expected">The expected number of diagnostics.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("using A;\nusing A.B;\nusing A.B.C;", 0)]
     [InlineData("using A.B;\nusing C.D;", 0)]
@@ -103,6 +114,9 @@ public sealed class UsingDirectiveAnalyzerTests
     /// <summary>
     /// Checks aliases are after regular directives in each scope.
     /// </summary>
+    /// <param name="source">The using directives to analyze.</param>
+    /// <param name="expected">The expected number of diagnostics.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("using A;\nusing X = A.B;", 0)]
     [InlineData("using X = A.B;\nusing A;", 1)]
@@ -127,6 +141,9 @@ public sealed class UsingDirectiveAnalyzerTests
     /// <summary>
     /// Checks group classification, ordering, and separation using resolved references.
     /// </summary>
+    /// <param name="source">The using directives to analyze.</param>
+    /// <param name="expected">The expected number of diagnostics.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("using System;\n\nusing External.Tools;\n\nusing Project.Tools;", 0)]
     [InlineData("using External.Tools;\n\nusing System;", 1)]
@@ -148,6 +165,7 @@ public sealed class UsingDirectiveAnalyzerTests
     /// <summary>
     /// Checks length across separated blocks of the same dependency group.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task LengthOrderingSpansBlocksInTheSameGroup()
     {
@@ -159,6 +177,7 @@ public sealed class UsingDirectiveAnalyzerTests
     /// <summary>
     /// Avoids guessing package or project membership without reference metadata.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task MissingProjectMetadataDoesNotMisclassifyReferences()
     {
@@ -170,6 +189,7 @@ public sealed class UsingDirectiveAnalyzerTests
     /// <summary>
     /// Ensures the analyzer's own source follows its using conventions.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task AnalyzerSourceFollowsUsingConventions()
     {
@@ -192,6 +212,7 @@ public sealed class UsingDirectiveAnalyzerTests
     /// <summary>
     /// Ensures analyzer source follows grouping rules with resolved symbols.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task AnalyzerSourceFollowsResolvedGroupingConventions()
     {

@@ -27,6 +27,9 @@ public sealed class ClassMemberOrderAnalyzerTests
     /// <summary>
     /// Checks the documented order of class member kinds.
     /// </summary>
+    /// <param name="source">The class declaration to analyze.</param>
+    /// <param name="expected">The expected number of diagnostics.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("class C { class N {} int x; int P { get; } C() {} void M() {} }", 0)]
     [InlineData("class C { void M() {} int x; }", 1)]
@@ -51,6 +54,9 @@ public sealed class ClassMemberOrderAnalyzerTests
     /// <summary>
     /// Checks accessibility order for fields and properties.
     /// </summary>
+    /// <param name="source">The class declaration to analyze.</param>
+    /// <param name="expected">The expected number of diagnostics.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("class C { int x; protected int y; public int z; }", 0)]
     [InlineData("class C { public int x; private int y; }", 1)]
@@ -71,6 +77,7 @@ public sealed class ClassMemberOrderAnalyzerTests
     /// <summary>
     /// Analyzes nested classes independently.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task NestedClassesAreChecked()
     {
@@ -82,6 +89,7 @@ public sealed class ClassMemberOrderAnalyzerTests
     /// <summary>
     /// Checks each partial declaration independently.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task PartialDeclarationsAreIndependent()
     {
@@ -93,6 +101,7 @@ public sealed class ClassMemberOrderAnalyzerTests
     /// <summary>
     /// Ignores generated code.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task GeneratedClassesAreIgnored()
     {
@@ -104,6 +113,7 @@ public sealed class ClassMemberOrderAnalyzerTests
     /// <summary>
     /// Ensures analyzer source follows its own member ordering conventions.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task AnalyzerSourceFollowsMemberOrdering()
     {

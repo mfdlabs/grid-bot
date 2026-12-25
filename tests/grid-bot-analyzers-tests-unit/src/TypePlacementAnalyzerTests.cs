@@ -20,11 +20,14 @@ public sealed class TypePlacementAnalyzerTests
     {
         private readonly string _projectDirectory;
 
+        /// <summary>Creates project-directory analyzer options.</summary>
+        /// <param name="projectDirectory">The project directory.</param>
         public ProjectOptions(string projectDirectory)
         {
             _projectDirectory = projectDirectory;
         }
 
+        /// <inheritdoc />
         public override bool TryGetValue(string key, out string value)
         {
             value = key == "build_property.MSBuildProjectDirectory" ? _projectDirectory : null;
@@ -36,15 +39,20 @@ public sealed class TypePlacementAnalyzerTests
     {
         private readonly AnalyzerConfigOptions _options;
 
+        /// <inheritdoc />
         public override AnalyzerConfigOptions GlobalOptions => _options;
 
+        /// <summary>Creates a provider for project-directory analyzer options.</summary>
+        /// <param name="projectDirectory">The project directory.</param>
         public ProjectOptionsProvider(string projectDirectory)
         {
             _options = new ProjectOptions(projectDirectory);
         }
 
+        /// <inheritdoc />
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => _options;
 
+        /// <inheritdoc />
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => _options;
     }
 
@@ -62,6 +70,10 @@ public sealed class TypePlacementAnalyzerTests
     /// <summary>
     /// Checks identifiable roles and their folder precedence.
     /// </summary>
+    /// <param name="source">The declaration to analyze.</param>
+    /// <param name="path">The source path.</param>
+    /// <param name="expected">The expected number of diagnostics.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("enum Color { Red }", "/project/Color.cs", 1)]
     [InlineData("enum Color { Red }", "/project/Enums/Nested/Color.cs", 0)]
@@ -90,6 +102,7 @@ public sealed class TypePlacementAnalyzerTests
     /// <summary>
     /// Checks implementations inherited from base classes.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task InheritedInterfacesAreChecked()
     {
@@ -102,6 +115,10 @@ public sealed class TypePlacementAnalyzerTests
     /// <summary>
     /// Ignores folders outside the project and files linked from elsewhere.
     /// </summary>
+    /// <param name="path">The source path.</param>
+    /// <param name="projectDirectory">The project directory.</param>
+    /// <param name="expected">The expected number of diagnostics.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("/repo/Interfaces/project/Widget.cs", "/repo/Interfaces/project", 1)]
     [InlineData("/repo/project/Interfaces/Widget.cs", "/repo/project", 0)]
@@ -117,6 +134,7 @@ public sealed class TypePlacementAnalyzerTests
     /// <summary>
     /// Ignores generated code.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task GeneratedTypesAreIgnored()
     {
@@ -128,6 +146,7 @@ public sealed class TypePlacementAnalyzerTests
     /// <summary>
     /// Checks the location of each partial declaration.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task PartialDeclarationsAreCheckedIndividually()
     {
@@ -148,6 +167,7 @@ public sealed class TypePlacementAnalyzerTests
     /// <summary>
     /// Ensures analyzer source follows its own placement conventions.
     /// </summary>
+    /// <returns>A task representing the test.</returns>
     [Fact]
     public async Task AnalyzerSourceFollowsPlacementConventions()
     {

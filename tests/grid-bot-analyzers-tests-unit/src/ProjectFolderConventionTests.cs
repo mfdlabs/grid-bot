@@ -16,6 +16,10 @@ public sealed class ProjectFolderConventionTests
     /// <summary>
     /// Checks both the project directory and its parent when the project is in src.
     /// </summary>
+    /// <param name="folder">The project folder name.</param>
+    /// <param name="useSrc">Whether the project is placed under src.</param>
+    /// <param name="expectWarning">Whether a warning is expected.</param>
+    /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("grid-client", false, false)]
     [InlineData("Grid.Client", false, true)]

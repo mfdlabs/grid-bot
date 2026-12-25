@@ -10,3 +10,5 @@ GRID006 | Style | Warning | Match filenames to their types and partial implement
 GRID007 | Style | Warning | Order class members by kind.
 GRID008 | Style | Warning | Order fields and properties by accessibility.
 GRID009 | Style | Warning | Group using directives by dependency.
+GRID010 | Documentation | Warning | Document public and protected declarations and signature details.
+GRID011 | Documentation | Warning | Document explicitly thrown exceptions.

@@ -83,8 +83,16 @@ public sealed class TypeFileAnalyzer : DiagnosticAnalyzer
 
         if (declarations.Count > 1)
         {
-            for (var index = 1; index < declarations.Count; index++)
+            var retainedIndex = declarations.FindIndex(declaration =>
+                HasValidName(fileName, declaration.Type.Name, declaration.Partial));
+            if (retainedIndex < 0)
+                retainedIndex = 0;
+
+            for (var index = 0; index < declarations.Count; index++)
             {
+                if (index == retainedIndex)
+                    continue;
+
                 var declaration = declarations[index];
                 context.ReportDiagnostic(Diagnostic.Create(OneTypeRule, declaration.Identifier.GetLocation(), declaration.Type.Name));
             }
