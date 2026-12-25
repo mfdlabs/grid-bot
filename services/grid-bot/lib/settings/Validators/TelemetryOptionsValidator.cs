@@ -40,6 +40,22 @@ public class TelemetryOptionsValidator : IValidateOptions<TelemetryOptions>
 
             if (string.IsNullOrWhiteSpace(options.LoggingServiceName))
                 failures.Add($"'{nameof(options.LoggingServiceName)}' is required when '{nameof(options.LoggingEnabled)}' is true.");
+
+            if (options.LoggingOtlpMaxQueueSize <= 0)
+                failures.Add($"'{nameof(options.LoggingOtlpMaxQueueSize)}' must be greater than zero.");
+
+            if (options.LoggingOtlpMaxExportBatchSize <= 0
+                || options.LoggingOtlpMaxExportBatchSize > options.LoggingOtlpMaxQueueSize)
+                failures.Add($"'{nameof(options.LoggingOtlpMaxExportBatchSize)}' must be greater than zero and no greater than '{nameof(options.LoggingOtlpMaxQueueSize)}'.");
+
+            if (options.LoggingOtlpScheduledDelayMilliseconds <= 0)
+                failures.Add($"'{nameof(options.LoggingOtlpScheduledDelayMilliseconds)}' must be greater than zero.");
+
+            if (options.LoggingOtlpExporterTimeoutMilliseconds <= 0)
+                failures.Add($"'{nameof(options.LoggingOtlpExporterTimeoutMilliseconds)}' must be greater than zero.");
+
+            if (options.LoggingOtlpRequestTimeoutMilliseconds <= 0)
+                failures.Add($"'{nameof(options.LoggingOtlpRequestTimeoutMilliseconds)}' must be greater than zero.");
         }
 
         return failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;

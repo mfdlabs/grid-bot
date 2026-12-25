@@ -120,6 +120,17 @@ trace/span correlation.
 | `LoggingOtlpHeaders` | | Comma separated `key=value` headers sent on each export, for example an auth token or `X-Scope-OrgID=<tenant>`. Keep this in Vault. |
 | `LoggingMinimumLevel` | `Information` | The most verbose level that is exported: `Error`, `Warning`, `Information`, `Debug`, or `Trace`. |
 | `LoggingServiceName` | `grid-bot` | The `service.name` reported with logs. |
+| `LoggingOtlpMaxQueueSize` | `2048` | Maximum number of records buffered while the OTLP backend is unavailable. |
+| `LoggingOtlpMaxExportBatchSize` | `512` | Maximum records sent in one batch. |
+| `LoggingOtlpScheduledDelayMilliseconds` | `5000` | Maximum batching delay before an export. |
+| `LoggingOtlpExporterTimeoutMilliseconds` | `30000` | Maximum time allowed for a batch export. |
+| `LoggingOtlpRequestTimeoutMilliseconds` | `10000` | Network request timeout for each exporter request. |
+
+The OTLP exporter uses bounded batching so an unavailable backend cannot grow
+memory without limit. Failed transient requests are retried by the OTLP
+exporter according to the protocol's retry and backoff response headers; queued
+records are discarded once the configured queue is full. Keep the queue and
+timeouts bounded in production.
 
 For example, to export to a local Loki:
 

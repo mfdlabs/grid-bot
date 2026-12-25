@@ -108,12 +108,18 @@ public static class LogExportExtensions
 
         if (configureExporter)
         {
-            loggerOptions.AddOtlpExporter(exporter =>
+            loggerOptions.AddOtlpExporter((exporter, processor) =>
             {
                 exporter.Endpoint = new Uri(options.LoggingOtlpEndpoint);
                 exporter.Protocol = options.LoggingOtlpProtocol == TracingOtlpProtocol.HttpProtobuf
                     ? OtlpExportProtocol.HttpProtobuf
                     : OtlpExportProtocol.Grpc;
+                exporter.TimeoutMilliseconds = options.LoggingOtlpRequestTimeoutMilliseconds;
+
+                processor.BatchExportProcessorOptions.MaxQueueSize = options.LoggingOtlpMaxQueueSize;
+                processor.BatchExportProcessorOptions.MaxExportBatchSize = options.LoggingOtlpMaxExportBatchSize;
+                processor.BatchExportProcessorOptions.ScheduledDelayMilliseconds = options.LoggingOtlpScheduledDelayMilliseconds;
+                processor.BatchExportProcessorOptions.ExporterTimeoutMilliseconds = options.LoggingOtlpExporterTimeoutMilliseconds;
 
                 if (!string.IsNullOrWhiteSpace(options.LoggingOtlpHeaders))
                     exporter.Headers = options.LoggingOtlpHeaders;
