@@ -1,4 +1,6 @@
 <Project>
+  <Import Project="../targets/project-folder-conventions.targets" />
+
   <PropertyGroup>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

@@ -577,11 +577,13 @@ public class Test
 
 The repository's `.editorconfig` enables build warnings for block-scoped namespaces and type names that do not follow PascalCase or the `I`-prefixed interface convention, including in unit tests. Builds report these style diagnostics through `EnforceCodeStyleInBuild`. Existing block-scoped files can remain unchanged as described above; these warnings are not build errors.
 
-Projects, including unit tests, generate XML documentation and report missing documentation through compiler warning `CS1591`, except where a project explicitly suppresses it. The repository's analyzer reports `GRID001` when regular using directives are not ordered by length within a blank-line-separated group and `GRID002` when aliases precede regular usings in the same scope or across a file-scoped namespace boundary. These diagnostics are warnings, and generated code is excluded.
+Projects, including unit tests, generate XML documentation and report missing documentation through compiler warning `CS1591`, except where a project explicitly suppresses it. The repository's analyzer reports `GRID001` when regular using directives are not ordered by length within a blank-line-separated group and `GRID002` when aliases precede regular usings in the same scope or across a file-scoped namespace boundary.
 
-The analyzer does not classify dependency groups or compare using directives across separate block namespace scopes; group classification remains a manual check. It also does not enforce folder placement, filename matching, or member order. The standard using organizer does not implement the required length ordering.
+`GRID003` checks the project directory name and, for projects in a `src` directory, its parent project folder for kebab-case. `GRID004` checks top-level enums, interfaces, exception classes, extension-method classes, and classes named with a `Factory` suffix against their corresponding folders. It checks classes implementing any interface, including inherited and framework interfaces, against `Implementation` or an applicable specialized folder. Subfolders are accepted; nested types, generated code, and files linked from outside the project directory are excluded. Both diagnostics are warnings.
 
-The analyzer project uses the same built-in style and documentation settings. Its unit tests also run its using-directive rules against the analyzer's own source. Project folder naming is currently checked manually.
+The analyzer does not infer whether an arbitrary class is a model, operation, or other specialized type; selecting an applicable specialized folder remains a manual decision. It does not classify dependency groups, compare using directives across separate block namespace scopes, or enforce filename matching or member order. The standard using organizer does not implement the required length ordering.
+
+The analyzer project uses the same built-in style and documentation settings. Its unit tests also run its using-directive and type-placement rules against the analyzer's own source.
 
 For a feature affecting the gRPC API, update:
 

@@ -1,5 +1,8 @@
 <Project>
+  <Import Project="project-folder-conventions.targets" />
+
   <ItemGroup>
+    <CompilerVisibleProperty Include="MSBuildProjectDirectory" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../tools/grid-bot-analyzers/Grid.Bot.Analyzers.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
