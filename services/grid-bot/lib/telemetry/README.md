@@ -235,7 +235,8 @@ user, guild, or channel identifiers into labels.
 Logs are batched and flushed when the process exits.
 
 The Logs dashboard links to the Traces dashboard using the `trace_id`
-structured metadata field.
+structured metadata field. The provisioned Loki data source also provides a
+**View trace** link on individual log entries, opening the trace in Jaeger.
 
 ## Exemplars
 

@@ -79,6 +79,12 @@ dashboard's data source picker requires a Loki data source provisioned in
 Grafana; dashboard provisioning does not create data sources. The local
 observability Compose setup provisions the Loki data source automatically.
 
+The provisioned Loki data source also links each log's `trace_id` structured
+metadata directly to the Jaeger data source in Grafana. Expand a log entry and
+select **View trace** to open it in Explore. Logs without a trace ID have no
+such link. For Tempo, set the derived field's `datasourceUid` to the UID of a
+provisioned Tempo data source instead.
+
 ## Linking latency to traces
 
 Latency panels show exemplars, which are points that link to a trace. This
@@ -117,6 +123,14 @@ needs three things:
        type: loki
        access: proxy
        url: https://loki.wck02.vmminfra.dev
+       jsonData:
+         derivedFields:
+           - name: Trace ID
+             matcherType: label
+             matcherRegex: "^trace_id$"
+             datasourceUid: jaeger
+             url: '$${__value.raw}'
+             urlDisplayLabel: View trace
    ```
 
 3. **Tracing enabled** in the bot, see
