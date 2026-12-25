@@ -96,7 +96,8 @@ public static class IServiceCollectionExtensions
             new ConfigureOptions<LoggerFilterOptions>(options =>
             {
                 var globalOptions = provider.GetService<IOptionsMonitor<GlobalOptions>>()?.CurrentValue;
-                var telemetryOptions = provider.GetService<IOptionsMonitor<TelemetryOptions>>()?.CurrentValue;
+                var globalOptionsMonitor = provider.GetService<IOptionsMonitor<GlobalOptions>>();
+                var telemetryOptionsMonitor = provider.GetService<IOptionsMonitor<TelemetryOptions>>();
 
                 var defaultLevel = globalOptions?.DefaultLoggerLevel ?? LogLevel.Information;
 
@@ -104,24 +105,42 @@ public static class IServiceCollectionExtensions
                 options.Rules.Add(new LoggerFilterRule(
                     typeof(ConsoleLoggerProvider).FullName,
                     categoryName: null,
-                    globalOptions?.DefaultLoggerLogToConsole == false
-                        ? LogLevel.None
-                        : globalOptions?.DefaultLoggerConsoleLevel ?? defaultLevel,
-                    filter: null));
+                    LogLevel.Trace,
+                    filter: (_, _, level) =>
+                    {
+                        var current = globalOptionsMonitor?.CurrentValue;
+                        var minimum = current?.DefaultLoggerConsoleLevel
+                            ?? current?.DefaultLoggerLevel
+                            ?? defaultLevel;
+
+                        return current?.DefaultLoggerLogToConsole != false && level >= minimum;
+                    }));
 
                 options.Rules.Add(new LoggerFilterRule(
                     typeof(JsonFileLoggerProvider).FullName,
                     categoryName: null,
-                    globalOptions?.DefaultLoggerFileLevel ?? defaultLevel,
-                    filter: null));
+                    LogLevel.Trace,
+                    filter: (_, _, level) =>
+                    {
+                        var current = globalOptionsMonitor?.CurrentValue;
+                        var minimum = current?.DefaultLoggerFileLevel
+                            ?? current?.DefaultLoggerLevel
+                            ?? defaultLevel;
 
-                if (telemetryOptions is not null)
+                        return current?.DefaultLoggerLogToFile == true && level >= minimum;
+                    }));
+
+                if (telemetryOptionsMonitor is not null)
                 {
                     options.Rules.Add(new LoggerFilterRule(
                         typeof(OpenTelemetry.Logs.OpenTelemetryLoggerProvider).FullName,
                         categoryName: null,
-                        telemetryOptions.LoggingMinimumLevel,
-                        filter: null));
+                        LogLevel.Trace,
+                        filter: (_, _, level) =>
+                        {
+                            var current = telemetryOptionsMonitor.CurrentValue;
+                            return current.LoggingEnabled && level >= current.LoggingMinimumLevel;
+                        }));
                 }
             }))
         .AddSingleton<ILoggerProvider>(provider =>

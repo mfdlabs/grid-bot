@@ -107,6 +107,11 @@ count to `0` to disable rotated files and truncate the active file on rotation.
 
 Disabling both local sinks does not disable OTLP export. The recovery service
 has the equivalent `DefaultLogger*` settings in its root configuration.
+When configuration reload is enabled by the hosting configuration sources,
+console, file, and OTLP minimum levels are evaluated against the current
+options without restarting the process. File sink enablement itself is
+established when the provider is created; disable it at startup when no local
+file should be opened.
 
 ### Exporting logs to Loki
 
