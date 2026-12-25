@@ -1,8 +1,8 @@
 namespace Grid.Bot;
 
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
+using System.Collections.Generic;
 
 /// <summary>
 /// Writes a setting at runtime. The value takes effect immediately and is persisted to Vault when Vault is in use.

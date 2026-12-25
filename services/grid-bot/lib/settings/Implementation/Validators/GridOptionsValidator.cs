@@ -1,7 +1,7 @@
 namespace Grid.Bot;
 
+using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 
 using Microsoft.Extensions.Options;
 
@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 /// </summary>
 public class GridOptionsValidator : IValidateOptions<GridOptions>
 {
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IValidateOptions{GridOptions}.Validate(string, GridOptions)"/>
     public ValidateOptionsResult Validate(string name, GridOptions options)
     {
 #if DEBUG
@@ -20,7 +20,7 @@ public class GridOptionsValidator : IValidateOptions<GridOptions>
 
         var failures = new List<string>();
 
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        if (OperatingSystem.IsWindowsVersionAtLeast(5, 1, 2600))
         {
             Require(failures, nameof(options.GridServerRegistryKeyName), options.GridServerRegistryKeyName);
             Require(failures, nameof(options.GridServerRegistryValueName), options.GridServerRegistryValueName);

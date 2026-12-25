@@ -47,6 +47,14 @@ public class VaultSettingsSynchronizer(IVaultClient client, string mount, ILogge
     /// <param name="localValues">The current structure, with the local (environment or default) values.</param>
     /// <param name="dryRun">When true, only reports the changes.</param>
     /// <returns>A task that completes when the secret is in sync.</returns>
+    /// <exception cref="ArgumentException">
+    /// - <paramref name="path"/> cannot be null or whitespace.
+    /// - <paramref name="localValues"/> cannot be null.
+    /// </exception>
+    /// <exception cref="VaultApiException">
+    /// - Thrown when the Vault API returns an error.
+    /// </exception>
+    /// <exception cref="Exception">Rethrown when an unexpected error occurs.</exception>
     public async Task SyncAsync(string path, IReadOnlyDictionary<string, string> localValues, bool dryRun = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);

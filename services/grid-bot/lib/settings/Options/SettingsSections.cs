@@ -5,13 +5,6 @@ using System.Linq;
 using System.Collections.Generic;
 
 /// <summary>
-/// A migrated options section.
-/// </summary>
-/// <param name="Name">The configuration section name.</param>
-/// <param name="OptionsType">The options class bound from the section.</param>
-public sealed record SettingsSection(string Name, Type OptionsType);
-
-/// <summary>
 /// All migrated options sections.
 /// </summary>
 public static class SettingsSections

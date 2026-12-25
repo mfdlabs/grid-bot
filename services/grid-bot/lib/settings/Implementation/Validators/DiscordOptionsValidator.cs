@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 /// </summary>
 public class DiscordOptionsValidator : IValidateOptions<DiscordOptions>
 {
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IValidateOptions{DiscordOptions}.Validate(string, DiscordOptions)"/>
     public ValidateOptionsResult Validate(string name, DiscordOptions options)
     {
 #if !DEBUG

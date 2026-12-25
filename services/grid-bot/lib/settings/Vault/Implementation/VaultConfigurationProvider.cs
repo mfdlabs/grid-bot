@@ -6,10 +6,11 @@ using System.Threading;
 using System.Text.Json;
 using System.Collections.Generic;
 
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 
 using VaultSharp.Core;
+
 using Grid.Bot.Observability;
 
 /// <summary>

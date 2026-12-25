@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 /// </summary>
 public class WebOptionsValidator : IValidateOptions<WebOptions>
 {
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IValidateOptions{WebOptions}.Validate(string, WebOptions)"/>
     public ValidateOptionsResult Validate(string name, WebOptions options)
     {
         if (!options.IsWebServerEnabled || !options.WebServerUseTls)

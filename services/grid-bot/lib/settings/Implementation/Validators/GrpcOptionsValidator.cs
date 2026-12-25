@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 /// </summary>
 public class GrpcOptionsValidator : IValidateOptions<GrpcOptions>
 {
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IValidateOptions{GrpcOptions}.Validate(string, GrpcOptions)"/>
     public ValidateOptionsResult Validate(string name, GrpcOptions options)
     {
         if (!options.GridBotGrpcServerEnabled || !options.GrpcServerUseTls)

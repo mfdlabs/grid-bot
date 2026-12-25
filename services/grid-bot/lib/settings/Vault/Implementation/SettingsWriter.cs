@@ -8,8 +8,8 @@ using System.Collections.Generic;
 using VaultSharp;
 using VaultSharp.V1.SecretsEngines.KeyValue.V2;
 
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 
 /// <summary>
 /// Default <see cref="ISettingsWriter"/>.
@@ -28,8 +28,6 @@ public class SettingsWriter(
     RuntimeConfigurationProvider runtime,
     ILogger<SettingsWriter> logger) : ISettingsWriter
 {
-
-
     private readonly IVaultClient _client = client;
     private readonly string _mount = mount;
     private readonly RuntimeConfigurationProvider _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));

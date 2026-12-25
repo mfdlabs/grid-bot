@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 /// </summary>
 public class TelemetryOptionsValidator : IValidateOptions<TelemetryOptions>
 {
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IValidateOptions{TelemetryOptions}.Validate(string, TelemetryOptions)"/>
     public ValidateOptionsResult Validate(string name, TelemetryOptions options)
     {
         var failures = new List<string>();
