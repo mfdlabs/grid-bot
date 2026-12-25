@@ -427,6 +427,156 @@ New code should:
 - Add metrics and structured logging for operationally important behavior.
 - Consider development, staging, and production configuration differences.
 
+## C# coding conventions
+
+For C# additions and edits, follow these conventions in addition to the repository's existing style.
+
+### File and folder layout
+
+- Place executable projects under `src` and libraries under their component directory, for example `lib/grid/` or `services/grid-bot/lib/`.
+- Existing code uses descriptive component folders rather than forcing every type into a single top-level layout. Group new types within the relevant component folder:
+
+  | Folder | Purpose |
+  |---|---|
+  | `Enums` | Enum types |
+  | `Exceptions` | Exception types |
+  | `Extensions` | Static extension-method classes |
+  | `Interfaces` | Interface types; prefix interfaces with `I`, such as `IUser` |
+  | `Implementation` | Classes that implement interfaces |
+  | `Factories` | Factory classes, even when they implement an interface |
+  | `Models` | Classes or structs that provide a structured view of model data |
+  | `Operations` | Docker operations or other discrete operation implementations |
+  | `Events` | Discord and runtime event handlers |
+  | `Routes` | HTTP route implementations |
+  | `Options` | Configuration and options classes |
+
+- Subfolders are allowed within these folders when they improve grouping. Use existing component folders such as `Commands`, `Settings`, `Metrics`, `Monitoring`, or `Middleware` when they describe the code more precisely.
+- If a type does not fit a project folder category, place it in the component or project root rather than introducing an unrelated top-level folder.
+- Generally, keep only one type in a file. Name the file with PascalCase and match the contained type name.
+- For a large type with a substantial nested or partial implementation, use `partial` and name supporting files after the nested type or their function, such as `GridBotMetrics.cs` and `GridBotMetrics.Commands.cs`.
+
+### Documentation
+
+Add XML documentation comments to every public or protected type and member. This includes types, methods, properties, constructors, fields where publicly exposed, enums, and delegates. Document generic parameters, parameters, return values, exceptions, and relevant references when they apply.
+
+```csharp
+/// <summary>
+/// Allocates available grid server ports.
+/// </summary>
+public interface IPortAllocator
+{
+    /// <summary>
+    /// Allocates the next available port.
+    /// </summary>
+    /// <returns>The allocated port.</returns>
+    int Allocate();
+}
+
+/// <summary>
+/// Parses a script type from configuration.
+/// </summary>
+/// <param name="value">The configuration value.</param>
+/// <returns>The parsed script type.</returns>
+/// <exception cref="ArgumentException"><paramref name="value"/> is not supported.</exception>
+public static ScriptType ParseScriptType(string value)
+{
+    // Implementation
+}
+```
+
+Delegate XML documentation follows the same rules as public methods, including type parameters, parameters, and return values.
+
+### Namespaces and using directives
+
+- Keep namespaces aligned with the existing component: for example `Grid`, `Grid.Bot`, `Grid.Bot.Grpc`, or `Grid.Bot.ClientSettings`.
+- Prefer file-scoped namespaces for new files. Existing block-style namespace files may remain unchanged unless editing the file substantially.
+- Group and sort `using` directives by dependency scope:
+  1. `System`
+  2. NuGet packages
+  3. Project namespaces
+- Within each group, order namespace names by length: shortest names first and longest names last. Equal-length names may be ordered either way.
+- Put project-related namespaces after third-party and NuGet namespaces, and apply the same length-based ordering within that project namespace group.
+- Place all `using x = y` alias directives together after the regular namespace `using` directives, and keep them as the final using directives immediately before types or executable code.
+- Use aliases only when they improve clarity or resolve naming conflicts. For aliases already used in this repository, see [`IClientSettingsFactory.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/client-settings/Interfaces/IClientSettingsFactory.cs), [`IServiceCollectionExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/src/Extensions/IServiceCollectionExtensions.cs), [`ExecuteScript.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/commands/Modules/Unified/ExecuteScript.cs), and [`ProcessExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/lib/grid/process-management/Extensions/ProcessExtensions.cs).
+
+```csharp
+namespace Grid.Bot.ClientSettings;
+
+// System first, ordered by namespace length
+using System;
+using System.Threading.Tasks;
+using System.Collections.Generic;
+
+// NuGet packages
+using Prometheus;
+
+// Project and solution namespaces, ordered by namespace length
+using Grid;
+using Grid.Bot.Settings;
+using Grid.Bot.Utility;
+
+// Aliases come last, after all regular using directives
+using Secrets = System.Collections.Generic.IDictionary<string, object>;
+
+/// <summary>
+/// An example client settings interface.
+/// </summary>
+public interface IExampleClientSettings
+{
+    /// <summary>
+    /// Gets the application settings.
+    /// </summary>
+    IDictionary<string, Secrets> Settings { get; }
+}
+```
+
+### Type structure
+
+Within classes, use this member order:
+
+1. Nested types
+2. Fields: private, protected, then public
+3. Properties: private, protected, then public
+4. Constructors
+5. Methods
+
+Constructors and methods are not ordered solely by accessibility, but private and protected members generally precede public constructors and methods.
+
+```csharp
+public class Test
+{
+    private class Nested
+    {
+    }
+
+    private readonly string _field1 = "foo";
+    private int _field2;
+
+    protected double _field3;
+
+    private int Prop1 => _field2;
+
+    public double Prop2 => _field3;
+
+    public Test(int arg1, double arg2)
+    {
+        _field2 = arg1;
+        _field3 = arg2;
+    }
+
+    public void Print()
+    {
+        Console.WriteLine($"Field1: {_field1}, Field2: {_field2}");
+    }
+}
+```
+
+### Automated checks
+
+The repository's `.editorconfig` enables build warnings for block-scoped namespaces and type names that do not follow PascalCase or the `I`-prefixed interface convention, including in unit tests. Builds report these style diagnostics through `EnforceCodeStyleInBuild`. Existing block-scoped files can remain unchanged as described above; these warnings are not build errors.
+
+Projects, including unit tests, generate XML documentation and report missing documentation through compiler warning `CS1591`, except where a project explicitly suppresses it. These checks do not enforce folder placement, filename matching, member order, namespace length ordering, or aliases last. The standard using organizer does not implement the required length ordering, so check that ordering manually.
+
 For a feature affecting the gRPC API, update:
 
 ```text
