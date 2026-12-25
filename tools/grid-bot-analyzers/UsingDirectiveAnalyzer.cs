@@ -1,6 +1,7 @@
 namespace Grid.Bot.Analyzers;
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 
 using Microsoft.CodeAnalysis;
@@ -31,52 +32,67 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor GroupRule = new(
+        "GRID009",
+        "Group using directives by dependency",
+        "{0}",
+        "Style",
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        ImmutableArray.Create(LengthRule, AliasRule);
+        ImmutableArray.Create(LengthRule, AliasRule, GroupRule);
 
     private static void AnalyzeCompilationUnit(SyntaxNodeAnalysisContext context)
     {
         var root = (CompilationUnitSyntax)context.Node;
         AnalyzeUsings(context, root.Usings);
-
-        if (root.Usings.Count == 0 || root.Members.Count != 1 ||
-            root.Members[0] is not FileScopedNamespaceDeclarationSyntax declaration)
-            return;
-
-        var lastUsing = root.Usings[root.Usings.Count - 1];
-        if (lastUsing.Alias == null)
-            return;
-
-        foreach (var directive in declaration.Usings)
-        {
-            if (directive.Alias == null)
-            {
-                context.ReportDiagnostic(Diagnostic.Create(AliasRule, lastUsing.GetLocation()));
-                break;
-            }
-        }
+        AnalyzeAliasesInChildScopes(context, root.Usings, root.Members);
     }
 
     private static void AnalyzeNamespace(SyntaxNodeAnalysisContext context)
     {
         var declaration = (BaseNamespaceDeclarationSyntax)context.Node;
         AnalyzeUsings(context, declaration.Usings);
+        AnalyzeAliasesInChildScopes(context, declaration.Usings, declaration.Members);
     }
 
     private static void AnalyzeUsings(SyntaxNodeAnalysisContext context, SyntaxList<UsingDirectiveSyntax> directives)
     {
         var text = context.Node.SyntaxTree.GetText(context.CancellationToken);
+        var hasProjectReferences = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(
+            "build_property.GridBotProjectAssemblies", out var assemblyNames);
+        var projectAssemblies = new HashSet<string>(
+            (assemblyNames ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries),
+            StringComparer.OrdinalIgnoreCase);
         UsingDirectiveSyntax previous = null;
         UsingDirectiveSyntax alias = null;
+        var previousCategory = -1;
+        var greatestCategory = -1;
         var longest = 0;
+        var hasPreviousDirective = false;
+        var previousGlobal = false;
 
         foreach (var directive in directives)
         {
+            var isGlobal = directive.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword);
+            if (hasPreviousDirective && isGlobal != previousGlobal)
+            {
+                previous = null;
+                alias = null;
+                previousCategory = -1;
+                greatestCategory = -1;
+                longest = 0;
+            }
+            hasPreviousDirective = true;
+            previousGlobal = isGlobal;
+
             if (directive.Alias != null)
             {
                 alias = directive;
                 previous = null;
+                previousCategory = -1;
                 longest = 0;
                 continue;
             }
@@ -87,21 +103,124 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
                 alias = null;
             }
 
-            if (previous == null || HasBlankLine(text, previous, directive))
-                longest = 0;
-
             var name = directive.Name;
             if (name != null && !name.IsMissing)
             {
+                var category = GetCategory(context, name, projectAssemblies, hasProjectReferences);
+                var blankLine = previous != null && HasBlankLine(text, previous, directive);
+                if (category >= 0)
+                {
+                    if (category < greatestCategory)
+                    {
+                        context.ReportDiagnostic(Diagnostic.Create(GroupRule, directive.GetLocation(),
+                            "Order using groups as System, external packages, then project namespaces"));
+                    }
+
+                    if (previous != null && previousCategory >= 0 && category != previousCategory && !blankLine)
+                    {
+                        context.ReportDiagnostic(Diagnostic.Create(GroupRule, directive.GetLocation(),
+                            "Separate different using groups with a blank line"));
+                    }
+
+                    if (category != previousCategory)
+                        longest = 0;
+                    greatestCategory = Math.Max(greatestCategory, category);
+                }
+                else if (previous == null || blankLine || previousCategory >= 0)
+                {
+                    longest = 0;
+                }
+
                 var length = name.ToString().Length;
                 if (length < longest)
                     context.ReportDiagnostic(Diagnostic.Create(LengthRule, directive.GetLocation(), name.ToString()));
 
                 longest = Math.Max(longest, length);
+                previousCategory = category;
             }
 
             previous = directive;
         }
+    }
+
+    private static int GetCategory(
+        SyntaxNodeAnalysisContext context,
+        NameSyntax name,
+        HashSet<string> projectAssemblies,
+        bool hasProjectReferences)
+    {
+        var symbol = context.SemanticModel.GetSymbolInfo(name, context.CancellationToken).Symbol;
+        if (symbol is not INamespaceSymbol && symbol is not INamedTypeSymbol)
+            return -1;
+
+        var qualifiedName = symbol.ToDisplayString();
+        if (qualifiedName == "System" || qualifiedName.StartsWith("System.", StringComparison.Ordinal))
+            return 0;
+
+        if (symbol is INamespaceSymbol namespaceSymbol)
+        {
+            var containsProject = false;
+            var containsExternal = false;
+            foreach (var part in namespaceSymbol.ConstituentNamespaces)
+            {
+                if (IsProjectAssembly(part.ContainingAssembly, context.Compilation, projectAssemblies))
+                    containsProject = true;
+                else if (part.ContainingAssembly != null)
+                    containsExternal = true;
+            }
+
+            if (containsProject && !containsExternal)
+                return 2;
+            if (containsExternal)
+                return hasProjectReferences ? 1 : -1;
+        }
+        else if (IsProjectAssembly(symbol.ContainingAssembly, context.Compilation, projectAssemblies))
+        {
+            return 2;
+        }
+
+        return hasProjectReferences ? 1 : -1;
+    }
+
+    private static bool IsProjectAssembly(IAssemblySymbol assembly, Compilation compilation, HashSet<string> projectAssemblies)
+    {
+        return assembly != null &&
+            (SymbolEqualityComparer.Default.Equals(assembly, compilation.Assembly) ||
+             projectAssemblies.Contains(assembly.Identity.Name));
+    }
+
+    private static void AnalyzeAliasesInChildScopes(
+        SyntaxNodeAnalysisContext context,
+        SyntaxList<UsingDirectiveSyntax> directives,
+        SyntaxList<MemberDeclarationSyntax> members)
+    {
+        if (directives.Count == 0)
+            return;
+
+        var lastUsing = directives[directives.Count - 1];
+        if (lastUsing.Alias != null && !lastUsing.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword) &&
+            HasRegularUsingsInChildNamespaces(members))
+            context.ReportDiagnostic(Diagnostic.Create(AliasRule, lastUsing.GetLocation()));
+    }
+
+    private static bool HasRegularUsingsInChildNamespaces(SyntaxList<MemberDeclarationSyntax> members)
+    {
+        foreach (var member in members)
+        {
+            if (member is not BaseNamespaceDeclarationSyntax declaration)
+                continue;
+
+            foreach (var directive in declaration.Usings)
+            {
+                if (directive.Alias == null)
+                    return true;
+            }
+
+            if (HasRegularUsingsInChildNamespaces(declaration.Members))
+                return true;
+        }
+
+        return false;
     }
 
     private static bool HasBlankLine(SourceText text, UsingDirectiveSyntax previous, UsingDirectiveSyntax current)

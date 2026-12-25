@@ -498,7 +498,7 @@ Delegate XML documentation follows the same rules as public methods, including t
 - Within each group, order namespace names by length: shortest names first and longest names last. Equal-length names may be ordered either way.
 - Separate using groups with a blank line.
 - Put project-related namespaces after third-party and NuGet namespaces, and apply the same length-based ordering within that project namespace group.
-- Place all `using x = y` alias directives together after the regular namespace `using` directives, and keep them as the final using directives immediately before types or executable code.
+- Place all `using x = y` alias directives together after regular namespace `using` directives in the same scope and its nested namespace scopes. Sibling block namespaces are independent. Global using directives form a separate preceding section because C# requires them before non-global usings; place global aliases last within that section.
 - Use aliases only when they improve clarity or resolve naming conflicts. For aliases already used in this repository, see [`IClientSettingsFactory.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/client-settings/Interfaces/IClientSettingsFactory.cs), [`IServiceCollectionExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/src/Extensions/IServiceCollectionExtensions.cs), [`ExecuteScript.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/commands/Modules/Unified/ExecuteScript.cs), and [`ProcessExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/lib/grid/process-management/Extensions/ProcessExtensions.cs).
 
 ```csharp
@@ -577,7 +577,7 @@ public class Test
 
 The repository's `.editorconfig` enables build warnings for block-scoped namespaces and type names that do not follow PascalCase or the `I`-prefixed interface convention, including in unit tests. Builds report these style diagnostics through `EnforceCodeStyleInBuild`. Existing block-scoped files can remain unchanged as described above; these warnings are not build errors.
 
-Projects, including unit tests, generate XML documentation and report missing documentation through compiler warning `CS1591`, except where a project explicitly suppresses it. The repository's analyzer reports `GRID001` when regular using directives are not ordered by length within a blank-line-separated group and `GRID002` when aliases precede regular usings in the same scope or across a file-scoped namespace boundary.
+Projects, including unit tests, generate XML documentation and report missing documentation through compiler warning `CS1591`, except where a project explicitly suppresses it. The repository's analyzer reports `GRID001` when regular using directives are not ordered by length within a dependency group and `GRID002` when aliases precede regular usings in the same scope or a nested namespace scope. Sibling namespaces are checked independently, and global usings are checked separately from non-global usings.
 
 `GRID003` checks the project directory name and, for projects in a `src` directory, its parent project folder for kebab-case. `GRID004` checks top-level enums, interfaces, exception classes, extension-method classes, and classes named with a `Factory` suffix against their corresponding folders. It checks classes implementing any interface, including inherited and framework interfaces, against `Implementation` or an applicable specialized folder. Subfolders are accepted; nested types, generated code, and files linked from outside the project directory are excluded. Both diagnostics are warnings.
 
@@ -585,7 +585,9 @@ Projects, including unit tests, generate XML documentation and report missing do
 
 `GRID007` warns about the documented class-member kind order, and `GRID008` warns about the accessibility order of fields and properties, including indexers. These checks run separately for each class or record-class declaration, including nested classes; they do not compare separate partial declarations. Combined protected accessibilities are treated as protected, while internal-only members are not assigned an accessibility position. Events, operators, and destructors are not ordered by these rules. Constructors and methods are not sorted by accessibility.
 
-The analyzer does not infer whether an arbitrary class is a model, operation, or other specialized type; selecting an applicable specialized folder remains a manual decision. It does not classify dependency groups or compare using directives across separate block namespace scopes. The standard using organizer does not implement the required length ordering.
+`GRID009` checks the order and blank-line separation of using groups using resolved symbols and project-reference assemblies. Namespaces shared by project and external assemblies are treated as external; unresolved names cannot be classified. The standard using organizer does not implement the required length ordering.
+
+The analyzer does not infer whether an arbitrary class is a model, operation, or other specialized type; selecting an applicable specialized folder remains a manual decision.
 
 The analyzer project uses the same built-in style and documentation settings. Its unit tests also run its rules against the analyzer's own source.
 
