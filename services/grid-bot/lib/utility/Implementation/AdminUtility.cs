@@ -4,12 +4,13 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 
-using Prometheus;
-using Grid.Bot.Metrics;
-
 using Discord;
 
+using Prometheus;
+
 using Microsoft.Extensions.Options;
+
+using Grid.Bot.Metrics;
 
 /// <summary>
 /// Utility class for administration.
@@ -28,14 +29,14 @@ public class AdminUtility(IOptionsMonitor<DiscordRolesOptions> discordRolesOptio
     private readonly IOptionsMonitor<DiscordRolesOptions> _discordRolesOptions = discordRolesOptions ?? throw new ArgumentNullException(nameof(discordRolesOptions));
     private readonly ISettingsWriter _settingsWriter = settingsWriter ?? throw new ArgumentNullException(nameof(settingsWriter));
 
-    private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
-
     private static readonly Counter.Child _usersBlacklistedCounter = GridBotMetrics.Admin.RoleChanges.WithLabels(MetricLabelValues.RoleChange.Blacklisted);
     private static readonly Counter.Child _usersUnblacklistedCounter = GridBotMetrics.Admin.RoleChanges.WithLabels(MetricLabelValues.RoleChange.Unblacklisted);
     private static readonly Counter.Child _usersPrivilagedCounter = GridBotMetrics.Admin.RoleChanges.WithLabels(MetricLabelValues.RoleChange.Privileged);
     private static readonly Counter.Child _adminUsersDemotedCounter = GridBotMetrics.Admin.RoleChanges.WithLabels(MetricLabelValues.RoleChange.AdminDemoted);
     private static readonly Counter.Child _privilegedUsersDemotedCounter = GridBotMetrics.Admin.RoleChanges.WithLabels(MetricLabelValues.RoleChange.PrivilegedDemoted);
     private static readonly Counter.Child _usersPromotedCounter = GridBotMetrics.Admin.RoleChanges.WithLabels(MetricLabelValues.RoleChange.Promoted);
+
+    private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
 
     // IAdminUtility is synchronous, and each write must be visible before the next role check.
     private void WriteIds(string key, IEnumerable<ulong> ids)

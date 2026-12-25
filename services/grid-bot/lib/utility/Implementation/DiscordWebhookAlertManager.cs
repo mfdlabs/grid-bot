@@ -7,14 +7,15 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
-using Prometheus;
-using Grid.Bot.Metrics;
-
 using Discord;
+
+using Prometheus;
 
 using Newtonsoft.Json;
 
 using Microsoft.Extensions.Options;
+
+using Grid.Bot.Metrics;
 
 /// <summary>
 /// Handles sending alerts to a Discord webhook.
@@ -42,10 +43,10 @@ public class DiscordWebhookAlertManager(
     private readonly IOptionsMonitor<GlobalOptions> _globalOptions = globalOptions ?? throw new ArgumentNullException(nameof(globalOptions));
     private readonly IOptionsMonitor<DiscordRolesOptions> _discordRolesOptions = discordRolesOptions ?? throw new ArgumentNullException(nameof(discordRolesOptions));
 
-    private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
-
     private static readonly Counter _discordWebhookAlertCounter = GridBotMetrics.DiscordAlerts.Sent;
     private static readonly Counter _discordWebhookAlertsWithAttachmentsCounter = GridBotMetrics.DiscordAlerts.SentWithAttachments;
+
+    private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
 
     /// <inheritdoc cref="IDiscordWebhookAlertManager.SendAlertAsync(string, string, Color?, IEnumerable{FileAttachment})"/>
     public async Task SendAlertAsync(string topic, string message, Color? color, IEnumerable<FileAttachment> attachments = null)
