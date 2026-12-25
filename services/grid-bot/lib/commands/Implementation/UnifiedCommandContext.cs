@@ -10,6 +10,30 @@ using Discord.Commands;
 /// </summary>
 internal class UnifiedCommandContext : IUnifiedCommandContext
 {
+    /// <inheritdoc cref="IUnifiedCommandContext.Client"/>
+    public IDiscordClient Client { get; }
+
+    /// <inheritdoc cref="IUnifiedCommandContext.Guild"/>
+    public IGuild Guild { get; }
+
+    /// <inheritdoc cref="IUnifiedCommandContext.Channel"/>
+    public IMessageChannel Channel { get; }
+
+    /// <inheritdoc cref="IUnifiedCommandContext.User"/>
+    public IUser User { get; }
+
+    /// <inheritdoc cref="IUnifiedCommandContext.Message"/>
+    public IUserMessage Message { get; } = null;
+
+    /// <inheritdoc cref="IUnifiedCommandContext.Interaction"/>
+    public IDiscordInteraction Interaction { get; } = null;
+
+    /// <inheritdoc cref="IUnifiedCommandContext.IsInteraction"/>
+    public bool IsInteraction => Interaction is not null;
+
+    /// <inheritdoc cref="IUnifiedCommandContext.IsMessage"/>
+    public bool IsMessage => Message is not null;
+
     /// <summary>
     /// Construct a new <see cref="UnifiedCommandContext"/> from a <see cref="ICommandContext"/>
     /// </summary>
@@ -41,29 +65,4 @@ internal class UnifiedCommandContext : IUnifiedCommandContext
         User = interactionContext.User;
         Interaction = interactionContext.Interaction;
     }
-
-    /// <inheritdoc cref="IUnifiedCommandContext.Client"/>
-    public IDiscordClient Client { get; }
-
-    /// <inheritdoc cref="IUnifiedCommandContext.Guild"/>
-    public IGuild Guild { get; }
-
-    /// <inheritdoc cref="IUnifiedCommandContext.Channel"/>
-    public IMessageChannel Channel { get; }
-
-    /// <inheritdoc cref="IUnifiedCommandContext.User"/>
-    public IUser User { get; }
-
-    /// <inheritdoc cref="IUnifiedCommandContext.Message"/>
-    public IUserMessage Message { get; } = null;
-
-    /// <inheritdoc cref="IUnifiedCommandContext.Interaction"/>
-    public IDiscordInteraction Interaction { get; } = null;
-
-    /// <inheritdoc cref="IUnifiedCommandContext.IsInteraction"/>
-    public bool IsInteraction => Interaction is not null;
-
-    /// <inheritdoc cref="IUnifiedCommandContext.IsMessage"/>
-    public bool IsMessage => Message is not null;
-
 }

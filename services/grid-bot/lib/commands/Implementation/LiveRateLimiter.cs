@@ -13,10 +13,10 @@ using Polly.RateLimiting;
 /// </summary>
 internal sealed class LiveRateLimiter(Func<bool> enabled, Func<int> limit, Func<TimeSpan> window) : IDisposable
 {
+    private sealed record State(int Limit, TimeSpan Window, RateLimiter Limiter, ResiliencePipeline Pipeline);
+
     private static readonly TimeSpan _minimumWindow = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan _disposeDelay = TimeSpan.FromSeconds(5);
-
-    private sealed record State(int Limit, TimeSpan Window, RateLimiter Limiter, ResiliencePipeline Pipeline);
 
     private readonly Func<bool> _enabled = enabled ?? throw new ArgumentNullException(nameof(enabled));
     private readonly Func<int> _limit = limit ?? throw new ArgumentNullException(nameof(limit));

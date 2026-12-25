@@ -20,10 +20,9 @@ public class Help : ModuleBase
 {
     private readonly IAdminUtility _adminUtility;
     private readonly IOptionsMonitor<CommandsOptions> _commandsOptions;
+    private readonly HashSet<(string[] aliases, Embed embed, BotRole role)> _aliasesToEmbeds = new();
 
     private CommandsOptions _commandsSettings => _commandsOptions.CurrentValue;
-
-    private readonly HashSet<(string[] aliases, Embed embed, BotRole role)> _aliasesToEmbeds = new();
 
     /// <summary>
     /// Construct a new instance of <see cref="Help"/>.
@@ -184,6 +183,7 @@ public class Help : ModuleBase
     /// Gets brief help for all commands or a specific command.
     /// </summary>
     /// <param name="commandName">The optional command name</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
     [Command("help"), Summary("Gets help for commands.")]
     public async Task GetHelp(
         [Summary("The optional command name.")]

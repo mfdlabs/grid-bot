@@ -6,7 +6,6 @@ using System.Linq;
 using System.Text;
 using System.Reflection;
 using System.ComponentModel;
-using System.Globalization;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
@@ -137,6 +136,7 @@ public class Settings(IServiceProvider services, ISettingsWriter settingsWriter)
     /// <summary>
     /// Gets information about settings such as environment and versions.
     /// </summary>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("info"), Summary("Gets information about settings such as environment and versions.")]
     public async Task GetInformationAsync()
     {
@@ -164,6 +164,7 @@ public class Settings(IServiceProvider services, ISettingsWriter settingsWriter)
     /// <summary>
     /// Gets a list of settings sections that can be modified.
     /// </summary>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("providers"), Summary("Lists the names of all available settings sections."), Alias("sections")]
     public async Task ListProvidersAsync()
     {
@@ -182,6 +183,7 @@ public class Settings(IServiceProvider services, ISettingsWriter settingsWriter)
     /// </summary>
     /// <param name="provider">The name of the section.</param>
     /// <param name="refresh">Should the configuration be reloaded beforehand?</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("all"), Summary("Gets all settings for the specified section."), Alias("list")]
     public async Task GetAllAsync(string provider, bool refresh = true)
     {
@@ -220,6 +222,7 @@ public class Settings(IServiceProvider services, ISettingsWriter settingsWriter)
     /// <param name="provider">The name of the section</param>
     /// <param name="settingName">The name of the setting</param>
     /// <param name="refresh">Should the configuration be reloaded beforehand?</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("get"), Summary("Get the value of the specified setting.")]
     public async Task GetSettingAsync(string provider, string settingName, bool refresh = true)
     {
@@ -277,6 +280,7 @@ public class Settings(IServiceProvider services, ISettingsWriter settingsWriter)
     /// <param name="settingName">The name of the setting</param>
     /// <param name="newValue">The new value of the setting. Lists are comma separated.</param>
     /// <param name="refresh">Should the configuration be reloaded beforehand?</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("set"), Summary("Sets the specified setting to the specified value.")]
     public async Task SetSettingAsync(string provider, string settingName, string newValue = "", bool refresh = true)
     {
@@ -341,6 +345,7 @@ public class Settings(IServiceProvider services, ISettingsWriter settingsWriter)
     /// <summary>
     /// Reloads the configuration.
     /// </summary>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("refresh"), Summary("Reloads the configuration from all sources.")]
     public async Task RefreshAsync()
     {

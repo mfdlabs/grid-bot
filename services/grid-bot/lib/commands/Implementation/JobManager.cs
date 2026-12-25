@@ -3,6 +3,7 @@ namespace Grid.Bot.Commands;
 using System;
 using System.Diagnostics;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 using Microsoft.Extensions.Logging;
 
@@ -19,10 +20,9 @@ using ProcessManagement.Core;
 /// <summary>
 /// Job manager implementation that does nothing, used for debugging.
 /// </summary>
+[SuppressMessage("Style", "GRID005:Use one type per file", Justification = "This is a debug-only side-by-side implementation")]
 public class NoopJobManager : IJobManager
 {
-
-
     private static readonly NoopJobManager _singleton = new();
 
     /// <summary>

@@ -114,6 +114,7 @@ public static class ModuleBaseExtensions
     /// <summary>
     ///     Sends an inline reply that references a message.
     /// </summary>
+    /// <typeparam name="T">The type of the command context.</typeparam>
     /// <param name="module">The module in use.</param>
     /// <param name="text">The message to be sent.</param>
     /// <param name="isTTS">Determines whether the message should be read aloud by Discord or not.</param>
@@ -159,6 +160,7 @@ public static class ModuleBaseExtensions
     /// <summary>
     ///     Sends an inline reply that references a message.
     /// </summary>
+    /// <typeparam name="T">The type of the command context.</typeparam>
     /// <param name="module">The module in use.</param>
     /// <param name="attachments">The file attachments send.</param>
     /// <param name="text">The message to be sent.</param>

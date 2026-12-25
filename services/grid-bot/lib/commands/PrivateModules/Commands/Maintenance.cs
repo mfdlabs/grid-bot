@@ -39,14 +39,13 @@ public class Maintenance(
     ISettingsWriter settingsWriter
 ) : ModuleBase
 {
-    private readonly IOptionsMonitor<MaintenanceOptions> _maintenanceOptions = maintenanceOptions ?? throw new ArgumentNullException(nameof(maintenanceOptions));
     private readonly ISettingsWriter _settingsWriter = settingsWriter ?? throw new ArgumentNullException(nameof(settingsWriter));
+    private readonly IOptionsMonitor<MaintenanceOptions> _maintenanceOptions = maintenanceOptions ?? throw new ArgumentNullException(nameof(maintenanceOptions));
+    private readonly IOptionsMonitor<DiscordOptions> _discordOptions = discordOptions ?? throw new ArgumentNullException(nameof(discordOptions));
+    private readonly DiscordShardedClient _discordShardedClient = discordShardedClient ?? throw new ArgumentNullException(nameof(discordShardedClient));
 
     private MaintenanceOptions _maintenanceSettings => _maintenanceOptions.CurrentValue;
-    private readonly IOptionsMonitor<DiscordOptions> _discordOptions = discordOptions ?? throw new ArgumentNullException(nameof(discordOptions));
-
     private DiscordOptions _discordSettings => _discordOptions.CurrentValue;
-    private readonly DiscordShardedClient _discordShardedClient = discordShardedClient ?? throw new ArgumentNullException(nameof(discordShardedClient));
 
     private static string GetStatusText(string updateText)
         => string.IsNullOrEmpty(updateText) ? "Maintenance is enabled" : $"Maintenance is enabled: {updateText}";
@@ -55,6 +54,7 @@ public class Maintenance(
     /// Enables maintenance mode.
     /// </summary>
     /// <param name="statusText">The status text to set.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("enable"), Summary("Enables maintenance mode.")]
     public async Task EnableMaintenanceAsync([Remainder] string statusText = null)
     {
@@ -94,6 +94,7 @@ public class Maintenance(
     /// <summary>
     /// Disables maintenance mode.
     /// </summary>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("disable"), Summary("Disables maintenance mode.")]
     public async Task DisableMaintenanceAsync()
     {
@@ -118,6 +119,7 @@ public class Maintenance(
     /// Updates the maintenance status text.
     /// </summary>
     /// <param name="statusText">The status text to set.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("update"), Summary("Updates the maintenance status text.")]
     public async Task UpdateMaintenanceStatusTextAsync([Remainder] string statusText = null)
     {
@@ -149,6 +151,7 @@ public class Maintenance(
     /// <summary>
     /// Gets the maintenance status.
     /// </summary>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("status"), Summary("Gets the maintenance status.")]
     [Alias("get")]
     public async Task GetMaintenanceStatusAsync()

@@ -17,12 +17,12 @@ using Discord.Commands;
 using Discord.Interactions;
 
 using Prometheus;
-using Grid.Bot.Metrics;
-using Grid.Bot.Telemetry;
 
 using Microsoft.Extensions.Options;
-
 using Microsoft.Extensions.Logging;
+
+using Grid.Bot.Metrics;
+using Grid.Bot.Telemetry;
 
 using Grid.Commands;
 using Grid.ProcessManagement.Core;
@@ -40,66 +40,36 @@ using TextCommandModuleBase = Discord.Commands.ModuleBase;
 using InteractionModuleBase = Discord.Interactions.InteractionModuleBase;
 
 /// <summary>
-/// Represents the possible states of a thumbnail response.
-/// </summary>
-public enum ThumbnailResponseState
-{
-    /// <summary>
-    /// Indicates that an error occurred while processing the thumbnail response.
-    /// </summary>
-    Error = 0,
-
-    /// <summary>
-    /// Indicates that the thumbnail response has been completed successfully.
-    /// </summary>
-    Completed = 1,
-
-    /// <summary>
-    /// Indicates that the thumbnail response is currently under review.
-    /// </summary>
-    InReview = 2,
-
-    /// <summary>
-    /// Indicates that the thumbnail response is currently pending.
-    /// </summary>
-    Pending = 3,
-
-    /// <summary>
-    /// Indicates that the thumbnail response is currently blocked.
-    /// </summary>
-    Blocked = 4,
-
-    /// <summary>
-    /// Indicates that the thumbnail response is temporarily unavailable.
-    /// </summary>
-    TemporarilyUnavailable = 5,
-}
-
-/// <summary>
-/// Exception thrown when rbx-thumbnails returns a state that is not pending or completed.
-/// </summary>
-/// <remarks>
-/// Construct a new instance of <see cref="ThumbnailResponseException"/>.
-/// </remarks>
-/// <param name="state">The <see cref="ThumbnailResponseState"/>.</param>
-/// <param name="message">The message.</param>
-/// <param name="innerException">The inner <see cref="Exception"/>.</param>
-public class ThumbnailResponseException(ThumbnailResponseState state, string message, Exception innerException = null) : Exception(message, innerException)
-{
-    /// <summary>
-    /// Gets the <see cref="ThumbnailResponseState"/>.
-    /// </summary>
-    public ThumbnailResponseState State { get; } = state;
-
-    /// <inheritdoc cref="Exception.Message"/>
-    public override string Message => $"The thumbnail response state was '{State}' and the message was '{base.Message}'";
-}
-
-/// <summary>
 /// Provides functionality for rendering avatars and managing related metrics.
 /// </summary>
 public class Render
 {
+    private class ThumbnailResponse
+    {
+        [JsonPropertyName("state")]
+        [JsonConverter(typeof(JsonStringEnumConverter))]
+        public ThumbnailResponseState? State { get; set; }
+
+        [JsonPropertyName("imageUrl")]
+        public string ImageUrl { get; set; }
+    }
+
+    /// <summary>
+    /// Holds the outcome of a render for metrics. Returns that happen before rendering starts are user errors.
+    /// </summary>
+    private sealed class RenderRecord
+    {
+        public string Outcome { get; set; } = MetricOutcomes.UserError;
+    }
+
+    private const string _avatarHeadshotEndpoint = "/v1/users/avatar-headshot";
+    private const string _avatarEndpoint = "/v1/users/avatar";
+
+    private const string _multiGetUsersByUsernamesEndpoint = "/v1/usernames/users";
+    private readonly Uri _multiGetUsersByUsernamesFullUrl;
+
+    private const string _multiGetUsersByIdsEndpoint = "/v1/users";
+    private readonly Uri _multiGetUsersByIdsFullUrl;
 
     #region Metrics
 
@@ -117,40 +87,28 @@ public class Render
 
     #endregion Metrics
 
-    /// <summary>
-    /// Creates the render metric series whose labels come from enums at zero, so the first occurrence of each is counted by increase().
-    /// </summary>
-    /// <remarks>Call this at startup, after the metrics environment has been set.</remarks>
-    public static void InitializeSeries()
-    {
-        foreach (var state in Enum.GetNames<ThumbnailResponseState>())
-        {
-            GridBotMetrics.Renders.RbxThumbnailsStatuses.WithLabels(state);
-            GridBotMetrics.Renders.RbxThumbnailsErrors.WithLabels(state);
-        }
-
-        foreach (var commandType in new[] { ThumbnailCommandType.Avatar_R15_Action, ThumbnailCommandType.Closeup })
-        {
-            GridBotMetrics.Renders.RbxThumbnailsFetches.WithLabels(commandType.ToString());
-            GridBotMetrics.Renders.ThumbnailsRendered.WithLabels(commandType.ToString());
-        }
-    }
     #region Dependencies
 
     private readonly IOptionsMonitor<AvatarOptions> _avatarOptions;
     private readonly ISettingsWriter _settingsWriter;
 
-    private AvatarOptions _avatarSettings => _avatarOptions.CurrentValue;
     private readonly ILogger<Render> _logger;
     private readonly IJobManager _jobManager;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IRateLimiterRegistry _rateLimiterRegistry;
     private readonly IAdminUtility _adminUtility;
 
+    private AvatarOptions _avatarSettings => _avatarOptions.CurrentValue;
+
     #endregion Dependencies
+
+#pragma warning disable GRID007 // Order class members by kind
 
     private readonly ExpirableDictionary<(long, ThumbnailCommandType), string> _localCachedPaths;
     private readonly ConcurrentBag<long> _idsNotToUse = []; // These IDs error out when trying to render (they are blocked? or they are moderated?)
+
+#pragma warning restore GRID007 // Order class members by kind
+
 
     /// <summary>
     /// Construct a new instance of <see cref="Render"/>.
@@ -170,6 +128,10 @@ public class Render
     /// - <paramref name="rateLimiterRegistry"/> cannot be null.
     /// - <paramref name="adminUtility"/> cannot be null.
     /// - <paramref name="settingsWriter"/> cannot be null.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// - The Users API URL for multi-get users by usernames endpoint is invalid.
+    /// - The Users API URL for multi-get users by IDs endpoint is invalid.
     /// </exception>
     public Render(
         IOptionsMonitor<AvatarOptions> avatarOptions,
@@ -217,6 +179,25 @@ public class Render
         Task.Factory.StartNew(PersistBlacklistedIdsThread, TaskCreationOptions.LongRunning);
     }
 
+    /// <summary>
+    /// Creates the render metric series whose labels come from enums at zero, so the first occurrence of each is counted by increase().
+    /// </summary>
+    /// <remarks>Call this at startup, after the metrics environment has been set.</remarks>
+    public static void InitializeSeries()
+    {
+        foreach (var state in Enum.GetNames<ThumbnailResponseState>())
+        {
+            GridBotMetrics.Renders.RbxThumbnailsStatuses.WithLabels(state);
+            GridBotMetrics.Renders.RbxThumbnailsErrors.WithLabels(state);
+        }
+
+        foreach (var commandType in new[] { ThumbnailCommandType.Avatar_R15_Action, ThumbnailCommandType.Closeup })
+        {
+            GridBotMetrics.Renders.RbxThumbnailsFetches.WithLabels(commandType.ToString());
+            GridBotMetrics.Renders.ThumbnailsRendered.WithLabels(commandType.ToString());
+        }
+    }
+
     #region Blacklisted IDs Runner
 
     private void PersistBlacklistedIdsThread()
@@ -259,9 +240,6 @@ public class Render
 
     #region rbx-thumbnails
 
-    private const string _avatarHeadshotEndpoint = "/v1/users/avatar-headshot";
-    private const string _avatarEndpoint = "/v1/users/avatar";
-
     private void OnLocalCacheEntryRemoved(string path, RemovalReason reason)
     {
         _avatarThumbnailsLocalCacheSize.Dec();
@@ -281,15 +259,7 @@ public class Render
         }
     }
 
-    private class ThumbnailResponse
-    {
-        [JsonPropertyName("state")]
-        [JsonConverter(typeof(JsonStringEnumConverter))]
-        public ThumbnailResponseState? State { get; set; }
-
-        [JsonPropertyName("imageUrl")]
-        public string ImageUrl { get; set; }
-    }
+   
 
     private async Task<string> PollThumbnailRequestUntilCompleteAsync(long userId, Func<Task<ThumbnailResponse>> func)
     {
@@ -524,7 +494,7 @@ public class Render
             {
                 _avatarThumbnailsLegacyRejectedTotal.WithLabels(rejectionReason.ToString()).Inc();
 
-                _logger.Error("The job was rejected: {0}", rejectionReason);
+                _logger.LogError("The job was rejected: {rejection_reason}", rejectionReason);
 
                 return (null, null);
             }
@@ -572,9 +542,6 @@ public class Render
 
     #region rbx-users
 
-    private const string _multiGetUsersByUsernamesEndpoint = "/v1/usernames/users";
-    private readonly Uri _multiGetUsersByUsernamesFullUrl;
-
     private async Task<long?> ResolveUserIdAsync(string username)
     {
         var request = new
@@ -600,9 +567,6 @@ public class Render
             return null;
         }
     }
-
-    private const string _multiGetUsersByIdsEndpoint = "/v1/users";
-    private readonly Uri _multiGetUsersByIdsFullUrl;
 
     private async Task<bool> DetermineIfUserExistsAsync(long id)
     {
@@ -665,6 +629,8 @@ public class Render
     /// </summary>
     /// <param name="userNameOrId">The ID of the Roblox user.</param>
     /// <param name="context">The context of the unified command.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
+    /// <exception cref="Exception">Rethrows any exception that occurs during the rendering process.</exception>
     public async Task RenderAsync(IUnifiedCommandContext context, string userNameOrId)
     {
         var record = new RenderRecord();
@@ -690,14 +656,6 @@ public class Render
             GridBotMetrics.Renders.Executions.WithLabels(record.Outcome).Inc();
             GridBotMetrics.Renders.Duration.WithLabels(record.Outcome).Observe(stopwatch.Elapsed.TotalSeconds);
         }
-    }
-
-    /// <summary>
-    /// Holds the outcome of a render for metrics. Returns that happen before rendering starts are user errors.
-    /// </summary>
-    private sealed class RenderRecord
-    {
-        public string Outcome { get; set; } = MetricOutcomes.UserError;
     }
 
     private async Task RenderCoreAsync(IUnifiedCommandContext context, string userNameOrId, RenderRecord record)
@@ -815,6 +773,9 @@ public class Render
 #region MODULE PROXIES
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
+#pragma warning disable GRID004 // Place types in the appropriate folder
+#pragma warning disable GRID005 // Use one type per file
+#pragma warning disable GRID010 // Document public and protected declarations
 
 public class RenderTextCommand(Render renderCommand) : TextCommandModuleBase
 {
@@ -853,6 +814,9 @@ public class RenderInteraction(Render renderCommand) : InteractionModuleBase
     ) => await _renderCommand.RenderAsync(new UnifiedCommandContext(Context), username).ConfigureAwait(false);
 }
 
+#pragma warning restore GRID010 // Document public and protected declarations
+#pragma warning restore GRID005 // Use one type per file
+#pragma warning restore GRID004 // Place types in the appropriate folder
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 
 #endregion
