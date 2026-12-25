@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 
 using Microsoft.Extensions.Logging;
+
 using Utility;
 using Extensions;
 
@@ -47,11 +48,11 @@ public class Avatar
 
     private readonly ILogger<Avatar> _logger;
     private readonly IOptionsMonitor<AvatarOptions> _options;
-
-    private AvatarOptions _settings => _options.CurrentValue;
     private readonly IHttpClientFactory _httpClientFactory;
 
     private readonly ExpirableDictionary<string, AvatarFetchModel> _avatarFetchCache;
+
+    private AvatarOptions _settings => _options.CurrentValue;
 
     /// <summary>
     /// Construct a new instance of <see cref="Avatar" />
@@ -59,6 +60,11 @@ public class Avatar
     /// <param name="logger">The <see cref="ILogger" /></param>
     /// <param name="options">The <see cref="AvatarOptions" /></param>
     /// <param name="httpClientFactory">The <see cref="IHttpClientFactory" /></param>
+    /// <exception cref="ArgumentNullException">
+    /// - <paramref name="logger"/>
+    /// - <paramref name="options"/>
+    /// - <paramref name="httpClientFactory"/>
+    /// </exception>
     public Avatar(ILogger<Avatar> logger, IOptionsMonitor<AvatarOptions> options, IHttpClientFactory httpClientFactory)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -151,6 +157,7 @@ public class Avatar
     /// Fetch the avatar for a user in a place.
     /// </summary>
     /// <param name="context">The <see cref="HttpContext" /></param>
+    /// <returns>A task representing the asynchronous operation.</returns>
     public async Task GetAvatarFetch(HttpContext context)
     {
         if (!context.Request.TryParseInt64FromQuery(_getAvatarFetchUserIdKey, out var userId) ||

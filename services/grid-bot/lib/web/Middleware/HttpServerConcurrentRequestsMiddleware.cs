@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 
 using Prometheus;
+
 using Grid.Bot.Metrics;
 
 /// <summary>

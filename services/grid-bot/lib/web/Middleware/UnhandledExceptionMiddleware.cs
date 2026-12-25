@@ -12,8 +12,6 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 public class UnhandledExceptionMiddleware : HttpServerMiddlewareBase
 {
-
-
     private readonly RequestDelegate _NextHandler;
     private readonly ILogger<UnhandledExceptionMiddleware> _Logger;
 
@@ -38,6 +36,7 @@ public class UnhandledExceptionMiddleware : HttpServerMiddlewareBase
     /// The method to invoke the handler.
     /// </summary>
     /// <param name="context">An <see cref="HttpContext"/>.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
     public async Task Invoke(HttpContext context)
     {
         try
