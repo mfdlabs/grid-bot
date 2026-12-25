@@ -1,8 +1,8 @@
 namespace Grid.Bot.Observability;
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 /// <summary>
@@ -27,6 +27,9 @@ public static partial class LogRedaction
     /// <summary>
     /// Redacts a structured value when its property name is sensitive.
     /// </summary>
+    /// <param name="name">The name of the property.</param>
+    /// <param name="value">The value of the property.</param>
+    /// <returns>The redacted value if the name is sensitive; otherwise, the original value.</returns>
     public static object RedactValue(string name, object value)
         => IsSensitiveName(name)
             ? "[REDACTED]"
@@ -35,6 +38,8 @@ public static partial class LogRedaction
     /// <summary>
     /// Redacts credentials and bearer tokens embedded in text or URLs.
     /// </summary>
+    /// <param name="value">The text to redact.</param>
+    /// <returns>The redacted text.</returns>
     public static string RedactText(string value)
     {
         if (string.IsNullOrEmpty(value))
@@ -48,6 +53,8 @@ public static partial class LogRedaction
     /// <summary>
     /// Determines whether a structured property name commonly contains a secret.
     /// </summary>
+    /// <param name="name">The name of the property.</param>
+    /// <returns>True if the name is considered sensitive; otherwise, false.</returns>
     public static bool IsSensitiveName(string name)
         => !string.IsNullOrWhiteSpace(name)
             && SensitiveNames.Any(sensitive => name.Contains(sensitive, StringComparison.OrdinalIgnoreCase));

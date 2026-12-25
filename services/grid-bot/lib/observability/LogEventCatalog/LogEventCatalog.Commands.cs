@@ -1,6 +1,5 @@
 namespace Grid.Bot.Observability;
 
-using System;
 using Microsoft.Extensions.Logging;
 
 public static partial class LogEventCatalog

@@ -1,6 +1,7 @@
 namespace Grid.Bot.Observability;
 
 using System;
+
 using Microsoft.Extensions.Logging;
 
 public static partial class LogEventCatalog
@@ -29,6 +30,10 @@ public static partial class LogEventCatalog
     public static readonly EventId SetStatusFailed = new(1510, nameof(SetStatusFailed));
 
     /// <summary>Gets the catalog event for a gRPC request lifecycle phase.</summary>
+    /// <param name="method">The name of the gRPC method.</param>
+    /// <param name="phase">The phase of the gRPC request lifecycle.</param>
+    /// <returns>The catalog event corresponding to the specified gRPC method and phase.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the specified gRPC method and phase combination is unknown.</exception>
     public static EventId GrpcRequest(string method, string phase)
         => (method, phase) switch
         {

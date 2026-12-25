@@ -1,11 +1,9 @@
 namespace Grid.Bot.Observability;
 
-using System;
 using Microsoft.Extensions.Logging;
 
 public static partial class LogEventCatalog
 {
-
     /// <summary>A Grid job was queued. Attributes: job_type, request_id.</summary>
     public static readonly EventId GridJobQueued = new(1400, nameof(GridJobQueued));
 

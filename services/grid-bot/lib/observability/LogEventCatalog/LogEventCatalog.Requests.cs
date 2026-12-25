@@ -1,11 +1,9 @@
 namespace Grid.Bot.Observability;
 
-using System;
 using Microsoft.Extensions.Logging;
 
 public static partial class LogEventCatalog
 {
-
     /// <summary>A request or interaction was received. Attributes: request_type, request_id.</summary>
     public static readonly EventId RequestReceived = new(1250, nameof(RequestReceived));
 

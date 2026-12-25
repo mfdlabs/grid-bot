@@ -1,11 +1,9 @@
 namespace Grid.Bot.Observability;
 
-using System;
 using Microsoft.Extensions.Logging;
 
 public static partial class LogEventCatalog
 {
-
     /// <summary>An external process was launched. Attributes: component, process_name.</summary>
     public static readonly EventId ProcessStarted = new(1600, nameof(ProcessStarted));
 

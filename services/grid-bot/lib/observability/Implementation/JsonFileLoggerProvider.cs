@@ -1,13 +1,13 @@
 namespace Grid.Bot.Observability;
 
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Collections.Generic;
 
 using Microsoft.Extensions.Logging;
 
@@ -16,6 +16,85 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalScope
 {
+    private sealed class JsonFileLogger(
+    string categoryName,
+    JsonFileLoggerProvider provider) : ILogger
+    {
+        public IDisposable BeginScope<TState>(TState state)
+            where TState : notnull
+            => provider._scopeProvider.Push(state);
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception exception,
+            Func<TState, Exception, string> formatter)
+        {
+            if (!IsEnabled(logLevel))
+                return;
+
+            var record = new Dictionary<string, object>
+            {
+                ["timestamp"] = DateTimeOffset.UtcNow,
+                ["log_level"] = logLevel.ToString(),
+                ["category"] = categoryName,
+                ["event_id"] = eventId.Id,
+                ["event_name"] = eventId.Name,
+                ["message"] = LogRedaction.RedactText(formatter(state, exception)),
+            };
+
+            AddState(record, state);
+            LogContext.Enrich(record, categoryName);
+
+            var scopes = new List<object>();
+            provider._scopeProvider.ForEachScope((scope, values) => values.Add(Normalize(scope)), scopes);
+
+            if (scopes.Count > 0)
+                record["scopes"] = scopes;
+
+            if (Activity.Current is { } activity)
+            {
+                record["trace_id"] = activity.TraceId.ToString();
+                record["span_id"] = activity.SpanId.ToString();
+            }
+
+            if (exception is not null)
+            {
+                record["exception_type"] = exception.GetType().FullName;
+                record["exception_message"] = LogRedaction.RedactText(exception.Message);
+            }
+
+            var line = JsonSerializer.Serialize(record);
+
+            provider.Write(line);
+        }
+
+        private static void AddState<TState>(Dictionary<string, object> record, TState state)
+        {
+            if (state is not IEnumerable<KeyValuePair<string, object>> values)
+                return;
+
+            foreach (var pair in values.Where(pair => pair.Key != "{OriginalFormat}"))
+                record[pair.Key] = LogRedaction.RedactValue(pair.Key, Normalize(pair.Value));
+        }
+
+        private static object Normalize(object value)
+            => value switch
+            {
+                null => null,
+                string or bool or byte or sbyte or short or ushort or int or uint
+                    or long or ulong or float or double or decimal => value,
+                Enum item => item.ToString(),
+                DateTime item => item,
+                DateTimeOffset item => item,
+                Guid item => item.ToString(),
+                _ => value.ToString()
+            };
+    }
+
     private readonly string _directory;
     private readonly string _fileName;
     private readonly long _maxFileSizeBytes;
@@ -35,6 +114,16 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
     /// <param name="retainedFileCount">The number of rotated files to retain.</param>
     /// <param name="compressRotatedFiles">Whether rotated files should be gzip compressed.</param>
     /// <param name="maxDirectorySizeBytes">The maximum combined size of active and rotated files.</param>
+    /// <exception cref="ArgumentException">
+    /// - Thrown if the directory or file name is null or whitespace.
+    /// - Thrown if the max file size, retained file count, or max directory size are out of range.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    /// - Thrown if the scope provider is null.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// - Thrown if the max file size, retained file count, or max directory size are out of range.
+    /// </exception>
     public JsonFileLoggerProvider(
         string directory,
         string fileName,
@@ -225,84 +314,5 @@ public sealed class JsonFileLoggerProvider : ILoggerProvider, ISupportExternalSc
             total -= file.Length;
             File.Delete(file.FullName);
         }
-    }
-
-    private sealed class JsonFileLogger(
-        string categoryName,
-        JsonFileLoggerProvider provider) : ILogger
-    {
-        public IDisposable BeginScope<TState>(TState state)
-            where TState : notnull
-            => provider._scopeProvider.Push(state);
-
-        public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception exception,
-            Func<TState, Exception, string> formatter)
-        {
-            if (!IsEnabled(logLevel))
-                return;
-
-            var record = new Dictionary<string, object>
-            {
-                ["timestamp"] = DateTimeOffset.UtcNow,
-                ["log_level"] = logLevel.ToString(),
-                ["category"] = categoryName,
-                ["event_id"] = eventId.Id,
-                ["event_name"] = eventId.Name,
-                ["message"] = LogRedaction.RedactText(formatter(state, exception)),
-            };
-
-            AddState(record, state);
-            LogContext.Enrich(record, categoryName);
-
-            var scopes = new List<object>();
-            provider._scopeProvider.ForEachScope((scope, values) => values.Add(Normalize(scope)), scopes);
-
-            if (scopes.Count > 0)
-                record["scopes"] = scopes;
-
-            if (Activity.Current is { } activity)
-            {
-                record["trace_id"] = activity.TraceId.ToString();
-                record["span_id"] = activity.SpanId.ToString();
-            }
-
-            if (exception is not null)
-            {
-                record["exception_type"] = exception.GetType().FullName;
-                record["exception_message"] = LogRedaction.RedactText(exception.Message);
-            }
-
-            var line = JsonSerializer.Serialize(record);
-
-            provider.Write(line);
-        }
-
-        private static void AddState<TState>(Dictionary<string, object> record, TState state)
-        {
-            if (state is not IEnumerable<KeyValuePair<string, object>> values)
-                return;
-
-            foreach (var pair in values.Where(pair => pair.Key != "{OriginalFormat}"))
-                record[pair.Key] = LogRedaction.RedactValue(pair.Key, Normalize(pair.Value));
-        }
-
-        private static object Normalize(object value)
-            => value switch
-            {
-                null => null,
-                string or bool or byte or sbyte or short or ushort or int or uint
-                    or long or ulong or float or double or decimal => value,
-                Enum item => item.ToString(),
-                DateTime item => item,
-                DateTimeOffset item => item,
-                Guid item => item.ToString(),
-                _ => value.ToString()
-            };
     }
 }
