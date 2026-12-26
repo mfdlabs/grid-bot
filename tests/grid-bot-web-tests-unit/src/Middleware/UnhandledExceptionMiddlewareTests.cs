@@ -1,20 +1,18 @@
 namespace Grid.Bot.Web.Tests.Unit.Middleware;
 
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.Logging;
-
-using Grid.Testing;
+using Microsoft.AspNetCore.Routing.Patterns;
 
 using Xunit;
 
+using Grid.Testing;
+using Grid.Bot.Observability;
 using Grid.Bot.Web.Middleware;
 
 /// <summary>
@@ -25,6 +23,7 @@ public sealed class UnhandledExceptionMiddlewareTests
     /// <summary>
     /// Verifies that unhandled exceptions are logged with structured request details and returned unchanged.
     /// </summary>
+    /// <returns>An awaitable task</returns>
     [Fact]
     public async Task Invoke_LogsExceptionAndReturnsInternalServerError()
     {
@@ -41,7 +40,7 @@ public sealed class UnhandledExceptionMiddlewareTests
 
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(Grid.Bot.Observability.LogEventCatalog.UnhandledException.Id, entry.EventId.Id);
+        Assert.Equal(LogEventCatalog.UnhandledException.Id, entry.EventId.Id);
         Assert.Equal("UnhandledException", entry.EventId.Name);
         Assert.Same(expected, entry.Exception);
         Assert.Equal(StatusCodes.Status500InternalServerError, context.Response.StatusCode);
@@ -62,7 +61,7 @@ public sealed class UnhandledExceptionMiddlewareTests
             EndpointMetadataCollection.Empty,
             route);
 
-    private static async Task<string> ReadBody(HttpContext context)
+    private static async Task<string> ReadBody(DefaultHttpContext context)
     {
         context.Response.Body.Position = 0;
         return await new StreamReader(context.Response.Body).ReadToEndAsync();
