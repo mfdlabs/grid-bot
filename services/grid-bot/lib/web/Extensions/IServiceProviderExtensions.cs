@@ -1,7 +1,6 @@
 namespace Grid.Bot.Web;
 
 using System;
-using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -12,21 +11,16 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
-
-using Prometheus;
-
-using Utility;
-using ClientSettings;
 
 using Routes;
 using Middleware;
 using Extensions;
-using Grid.Bot.Observability;
-using Grid.Bot;
+using Observability;
+using ClientSettings;
 
 /// <summary>
 /// gRPC extensions for the <see cref="IServiceProvider"/>

@@ -1,10 +1,13 @@
 ﻿namespace Grid.ProcessManagement;
 
+using System.Diagnostics.CodeAnalysis;
+
 using Core;
 
 /// <summary>
 /// Represents the Grid Server settings.
 /// </summary>
+[SuppressMessage("Style", "GRID006:Match the filename to the type", Justification = "Provides clarity with usage not by file name.")]
 public interface IGridServerProcessSettings : IJobManagerSettings
 {
     /// <summary>

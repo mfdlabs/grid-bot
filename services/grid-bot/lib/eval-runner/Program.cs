@@ -41,6 +41,9 @@ internal class Program
             )
             .WithAllowUnsafe(true);
 
+    private static TextWriter _StdoutWriter;
+    private static TextWriter _StderrWriter;
+
     static void WriteResultToStdout(string result, EvalMetadata metadata)
     {
         var resultModel = new ResultModel
@@ -83,9 +86,6 @@ internal class Program
         var jsonResult = JsonConvert.SerializeObject(resultModel);
         Console.Out.WriteLine(jsonResult);
     }
-
-    private static TextWriter _StdoutWriter;
-    private static TextWriter _StderrWriter;
 
     private static void OverrideConsoleOutput(TextWriter stdout, TextWriter stderr)
     {

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 using Discord;
 
@@ -35,6 +36,7 @@ using ClientSettings;
 [LockDownCommand(BotRole.Administrator)]
 [RequireBotRole(BotRole.Administrator)]
 [Group("clientsettings"), Summary("Commands used for managing client settings."), Alias("cs", "client_settings")]
+[SuppressMessage("Style", "GRID006:Match the filename to the type", Justification = "This will directly conflict with the Grid.Bot.ClientSettings namespace.")]
 public class ClientSettingsModule(
     IClientSettingsFactory clientSettingsFactory,
     IOptionsMonitor<ClientSettingsOptions> clientSettingsOptions,
@@ -51,6 +53,7 @@ public class ClientSettingsModule(
     /// Gets the client settings for the specified application.
     /// </summary>
     /// <param name="applicationName">The name of the application.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("get_all"), Summary("Gets all client settings for the specified application.")]
     [Alias("getall", "all")]
     public async Task GetAllAsync(string applicationName)
@@ -79,6 +82,7 @@ public class ClientSettingsModule(
     /// <param name="applicationName">The name of the application.</param>
     /// <param name="dependencies">The dependencies for the application.</param>
     /// <param name="isAllowedFromApi">Is the application allowed to be written to from the API?</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("import"), Summary("Imports the client settings for the specified application.")]
     public async Task ImportAsync(string applicationName, string dependencies = null, bool isAllowedFromApi = false)
     {
@@ -150,6 +154,8 @@ public class ClientSettingsModule(
     /// </summary>
     /// <param name="applicationName">The name of the application.</param>
     /// <param name="settingName">The name of the setting.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
+    /// <exception cref="Exception">Rethrows any exceptions that occur while retrieving the client setting.</exception>
     [Command("get"), Summary("Gets a client setting for the specified application.")]
     public async Task GetAsync(string applicationName, string settingName)
     {
@@ -202,6 +208,8 @@ public class ClientSettingsModule(
     /// <param name="settingName">The name of the setting.</param>
     /// <param name="settingType">The type of the setting.</param>
     /// <param name="settingValue">The value of the setting.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when an unknown setting type is specified.</exception>
     [Command("set"), Summary("Sets a client setting for the specified application.")]
     public async Task SetAsync(string applicationName, string settingName, ClientSettingType settingType = ClientSettingType.String, string settingValue = "")
     {
@@ -245,6 +253,7 @@ public class ClientSettingsModule(
     /// <summary>
     /// Refreshes all applications.
     /// </summary>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("refresh_all"), Summary("Refreshes all applications."), Alias("refresh")]
     public async Task RefreshAllAsync()
     {

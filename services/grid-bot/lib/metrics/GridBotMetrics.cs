@@ -9,12 +9,12 @@ using System.Runtime.CompilerServices;
 /// </summary>
 public static partial class GridBotMetrics
 {
+    private static bool _environmentSet;
+
     /// <summary>
     /// The name of the label added to every metric to identify the environment.
     /// </summary>
     public const string EnvironmentLabel = "environment";
-
-    private static bool _environmentSet;
 
     /// <summary>
     /// Adds an <c>environment</c> label to every metric, including the runtime metrics.

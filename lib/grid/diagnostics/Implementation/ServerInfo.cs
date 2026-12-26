@@ -1,14 +1,7 @@
 namespace Grid.Diagnostics;
 
 using System;
-using System.IO;
-using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
-
-using Windows.Win32;
-using Windows.Win32.Foundation;
-using Windows.Win32.System.SystemInformation;
 
 using Microsoft.Extensions.Logging;
 
@@ -17,9 +10,7 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 public class ServerInfo : IServerInfo
 {
-    private const float _KiloBytesInGigabyte = 1048576;
-    private const float _BytesInGigabyte = 1073741824;
-    private const int _TimerIntervalInMilliseconds = 2000;
+    private static readonly IServerInfoProvider _Provider = CreateProvider();
 
     /// <summary>
     /// The logical core count for the host machine.
@@ -47,223 +38,67 @@ public class ServerInfo : IServerInfo
     public string KernelVersion { get; set; }
 
     /// <summary>
-    /// Gets a static instance of <see cref="ServerInfo"/>
+    /// Gets a static instance of <see cref="ServerInfo"/>.
     /// </summary>
-    /// <returns>The <see cref="ServerInfo"/></returns>
+    /// <returns>The <see cref="ServerInfo"/>.</returns>
     public static ServerInfo GetInstance()
-    {
-        return new ServerInfo
-        {
-            AssemblyVersion = Assembly.GetEntryAssembly()?.GetName().Version.ToString(),
-            LogicalCoreCount = Environment.ProcessorCount,
-            PhysicalCoreCount = GetPhysicalCoreCount(),
-            TotalPhysicalMemoryInGigabytes = GetTotalPhysicalMemoryInGigabytes(),
-            KernelVersion = GetKernelVersion()
-        };
-    }
+        => GetInstance(_Provider);
 
     /// <summary>
-    /// Gets the Kernel version depending on <see cref="OSPlatform"/>
+    /// Gets the kernel version depending on the operating system.
     /// </summary>
     /// <param name="logger">An optional logger.</param>
-    /// <returns>The Kernel Version</returns>
+    /// <returns>The kernel version.</returns>
     public static string GetKernelVersion(ILogger logger = null)
-    {
-        try
-        {
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return Environment.OSVersion.Version.ToString();
-
-            return File.ReadAllText("/proc/version").Split(' ')[2];
-        }
-        catch (Exception ex)
-        {
-            logger?.LogError(ex, "Failed to read kernel version.");
-
-            return null;
-        }
-    }
+        => _Provider.GetKernelVersion(logger);
 
     /// <summary>
-    /// Gets the total physical memory in GB depending on <see cref="OSPlatform"/>
+    /// Gets the total physical memory in GB depending on the operating system.
     /// </summary>
     /// <param name="logger">An optional logger.</param>
     /// <returns>The total physical memory.</returns>
-    public static float GetTotalPhysicalMemoryInGigabytes(ILogger logger = null) => ExtractMemInfoValue("MemTotal", logger);
+    public static float GetTotalPhysicalMemoryInGigabytes(ILogger logger = null)
+        => _Provider.GetTotalPhysicalMemoryInGigabytes(logger);
 
     /// <summary>
-    /// Gets the available physical memory in GB depending on <see cref="OSPlatform"/>
+    /// Gets the available physical memory in GB depending on the operating system.
     /// </summary>
     /// <param name="logger">An optional logger.</param>
     /// <returns>The available physical memory.</returns>
-    public static float GetAvailablePhysicalMemoryInGigabytes(ILogger logger = null) => ExtractMemInfoValue("MemAvailable", logger);
+    public static float GetAvailablePhysicalMemoryInGigabytes(ILogger logger = null)
+        => _Provider.GetAvailablePhysicalMemoryInGigabytes(logger);
 
     /// <summary>
-    /// Gets the physical core count depending on the <see cref="OSPlatform"/>
+    /// Gets the physical core count depending on the operating system.
     /// </summary>
     /// <param name="logger">An <see cref="ILogger"/> to pass in.</param>
     /// <returns>The physical core count of the server.</returns>
     public static int GetPhysicalCoreCount(ILogger logger = null)
-    {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return GetPhysicalCoreCountWindows(logger);
+        => _Provider.GetPhysicalCoreCount(logger);
 
-        return GetPhysicalCoreCountLinux(logger);
+    /// <summary>
+    /// Gets a server-info instance using the specified provider.
+    /// </summary>
+    /// <param name="provider">The server-info provider.</param>
+    /// <param name="logger">An optional logger.</param>
+    /// <returns>The server-info instance.</returns>
+    internal static ServerInfo GetInstance(IServerInfoProvider provider, ILogger logger = null)
+    {
+        return new ServerInfo
+        {
+            AssemblyVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(),
+            LogicalCoreCount = Environment.ProcessorCount,
+            PhysicalCoreCount = provider.GetPhysicalCoreCount(logger),
+            TotalPhysicalMemoryInGigabytes = provider.GetTotalPhysicalMemoryInGigabytes(logger),
+            KernelVersion = provider.GetKernelVersion(logger)
+        };
     }
 
-    private static float ExtractMemInfoValue(string metric, ILogger logger)
+    private static IServerInfoProvider CreateProvider()
     {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return ExtractMemInfoValueWindows(metric, logger);
+        if (OperatingSystem.IsWindows())
+            return new WindowsServerInfoProvider();
 
-        return ExtractMemInfoValueLinux(metric, logger);
-    }
-
-    private static unsafe float ExtractMemInfoValueWindows(string metric, ILogger logger)
-    {
-        try
-        {
-            MEMORYSTATUSEX lpState = new();
-
-            lpState.dwLength = (uint)Marshal.SizeOf(lpState);
-
-            if (!PInvoke.GlobalMemoryStatusEx(&lpState))
-                throw new InvalidOperationException($"Error calling to Kernel32::GlobalMemoryStatusEx: {(WIN32_ERROR)Marshal.GetLastWin32Error()}");
-
-            var memInfo = metric switch
-            {
-                "MemTotal" => lpState.ullTotalPhys,
-                "MemAvailable" => lpState.ullAvailPhys,
-                _ => (ulong)0,
-            };
-
-            return memInfo / _BytesInGigabyte;
-        }
-        catch (Exception ex)
-        {
-            logger?.LogError(ex, "Failed to read physical memory.");
-
-            return 0;
-        }
-    }
-
-    private static float ExtractMemInfoValueLinux(string metric, ILogger logger)
-    {
-        try
-        {
-            float.TryParse(
-                new string(
-                    (File.ReadAllLines("/proc/meminfo")
-                    .FirstOrDefault(line => line.StartsWith(metric)) ?? string.Empty)
-                    .Where(char.IsDigit).ToArray()
-                ),
-                out var memInfo
-            );
-
-            return memInfo / _KiloBytesInGigabyte;
-        }
-        catch (Exception ex)
-        {
-            logger?.LogError(ex, "Failed to read Linux physical memory.");
-
-            return 0;
-        }
-    }
-
-    private static unsafe int GetPhysicalCoreCountWindows(ILogger logger)
-    {
-        uint bufferLength = 0;
-        PInvoke.GetLogicalProcessorInformationEx(LOGICAL_PROCESSOR_RELATIONSHIP.RelationAll, null, ref bufferLength);
-
-        var buffer = (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*)Marshal.AllocHGlobal((int)bufferLength);
-
-        static int _CountBitsSet(ulong value)
-        {
-            int count = 0;
-            while (value != 0)
-            {
-                count += (int)(value & 1);
-                value >>= 1;
-            }
-            return count;
-        }
-
-        try
-        {
-            if (!PInvoke.GetLogicalProcessorInformationEx(LOGICAL_PROCESSOR_RELATIONSHIP.RelationAll, buffer, ref bufferLength))
-            {
-                logger?.LogError("Error calling to Kernel32::GetSystemTimes: {error}", (WIN32_ERROR)Marshal.GetLastWin32Error());
-
-                return 0;
-            }
-
-            int physicalCoreCount = 0;
-            int logicalCoreCount = 0;
-
-            byte* ptr = (byte*)buffer;
-            byte* endPtr = ptr + bufferLength;
-
-            while (ptr < endPtr)
-            {
-                var information = (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*)ptr;
-
-                if (information->Relationship == LOGICAL_PROCESSOR_RELATIONSHIP.RelationProcessorCore)
-                {
-                    physicalCoreCount++;
-                    for (int i = 0; i < information->Anonymous.Processor.GroupCount; i++)
-                        logicalCoreCount += _CountBitsSet(information->Anonymous.Processor.GroupMask[i].Mask);
-                }
-
-                ptr += information->Size;
-            }
-
-            return physicalCoreCount * logicalCoreCount;
-        }
-        catch (Exception ex)
-        {
-            logger?.LogError(ex, "Failed to read Windows physical core count.");
-            return 0;
-        }
-        finally
-        {
-            if (buffer != null)
-                Marshal.FreeHGlobal((IntPtr)buffer);
-        }
-    }
-
-    private static int GetPhysicalCoreCountLinux(ILogger logger)
-    {
-        try
-        {
-            var cpuInfo = File.ReadAllLines("/proc/cpuinfo");
-            var currentLine = cpuInfo.FirstOrDefault(line => line.StartsWith("cpu cores"));
-            if (currentLine == null)
-            {
-                logger?.LogError("Unable to find cpu cores line(s) in /proc/cpuinfo");
-                return 0;
-            }
-
-            var info = (from s in currentLine.Split(':')
-                        select s.Trim()).ToArray();
-
-            if (info.Length != 2)
-            {
-                logger?.LogError("Unable to parse 'cpu cores' line: {line}", currentLine);
-                return 0;
-            }
-
-            var firstInfo = info[1];
-            if (!int.TryParse(firstInfo, out int num))
-            {
-                logger?.LogError("Unable to parse 'cpu cores' value: {value}", firstInfo);
-                return 0;
-            }
-
-            return (from line in cpuInfo
-                    where line.StartsWith("physical id")
-                    select line).Distinct().Count() * num;
-        }
-        catch (Exception ex)
-        {
-            logger?.LogError(ex, "Failed to read Linux physical core count.");
-            return 0;
-        }
+        return new LinuxServerInfoProvider();
     }
 }

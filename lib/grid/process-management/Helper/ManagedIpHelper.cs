@@ -1,8 +1,12 @@
-﻿namespace Grid.ProcessManagement;
+﻿#pragma warning disable GRID004 // Relevant only because this is a legacy file from 15 years ago brought forward with PInvoke.
+#pragma warning disable GRID005 // Relevant only because this is a legacy file from 15 years ago brought forward with PInvoke.
+
+namespace Grid.ProcessManagement;
 
 using System;
 using System.Net;
 using System.Collections;
+using System.Runtime.Versioning;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
@@ -13,11 +17,18 @@ using Windows.Win32.NetworkManagement.IpHelper;
 
 #region Managed IP Helper API
 
+[SupportedOSPlatform("Windows8.1")]
 internal class TcpTable : IEnumerable<TcpRow>
 {
     #region Private Fields
 
     private readonly IEnumerable<TcpRow> _tcpRows;
+
+    #endregion
+
+    #region Public Properties
+
+    public IEnumerable<TcpRow> Rows => _tcpRows;
 
     #endregion
 
@@ -27,12 +38,6 @@ internal class TcpTable : IEnumerable<TcpRow>
     {
         _tcpRows = tcpRows;
     }
-
-    #endregion
-
-    #region Public Properties
-
-    public IEnumerable<TcpRow> Rows => _tcpRows;
 
     #endregion
 
@@ -49,6 +54,7 @@ internal class TcpTable : IEnumerable<TcpRow>
     #endregion
 }
 
+[SupportedOSPlatform("Windows8.1")]
 internal class TcpRow
 {
     #region Private Fields
@@ -57,6 +63,18 @@ internal class TcpRow
     private readonly IPEndPoint _remoteEndPoint;
     private readonly MIB_TCP_STATE _state;
     private readonly uint _processId;
+
+    #endregion
+
+    #region Public Properties
+
+    public IPEndPoint LocalEndPoint => _localEndPoint;
+
+    public IPEndPoint RemoteEndPoint => _remoteEndPoint;
+
+    public MIB_TCP_STATE State => _state;
+
+    public uint ProcessId => _processId;
 
     #endregion
 
@@ -82,23 +100,12 @@ internal class TcpRow
     }
 
     #endregion
-
-    #region Public Properties
-
-    public IPEndPoint LocalEndPoint => _localEndPoint;
-
-    public IPEndPoint RemoteEndPoint => _remoteEndPoint;
-
-    public MIB_TCP_STATE State => _state;
-
-    public uint ProcessId => _processId;
-
-    #endregion
 }
 
 /// <summary>
 /// This is repurposed and enhanced code from 2007
 /// </summary>
+[SupportedOSPlatform("Windows8.1")]
 internal static class ManagedIpHelper
 {
     #region Public Methods

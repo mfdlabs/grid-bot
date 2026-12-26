@@ -38,9 +38,6 @@ public partial class OnMessage(
     // language=regex
     private const string _allowedCommandRegex = @"^[a-zA-Z-]*$";
 
-    [GeneratedRegex(_allowedCommandRegex)]
-    private static partial Regex GetAllowedCommandRegex();
-
     private readonly RecoveryOptions _settings = options?.Value ?? throw new ArgumentNullException(nameof(options));
     private readonly ILogger<OnMessage> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
@@ -53,6 +50,7 @@ public partial class OnMessage(
     /// Invoke the event handler.
     /// </summary>
     /// <param name="rawMessage">The <see cref="SocketMessage"/></param>
+    /// <returns>A completed task.</returns>
     public async Task Invoke(SocketMessage rawMessage)
     {
         if (rawMessage is not SocketUserMessage message) return;
@@ -102,4 +100,7 @@ public partial class OnMessage(
 
         return;
     }
+
+    [GeneratedRegex(_allowedCommandRegex)]
+    private static partial Regex GetAllowedCommandRegex();
 }

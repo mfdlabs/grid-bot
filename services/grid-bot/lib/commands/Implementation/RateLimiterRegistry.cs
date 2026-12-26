@@ -13,10 +13,6 @@ public class RateLimiterRegistry : IRateLimiterRegistry
 {
     private static readonly TimeSpan _sweepInterval = TimeSpan.FromMinutes(1);
 
-    private readonly IOptionsMonitor<FloodCheckerOptions> _options;
-
-    private FloodCheckerOptions _settings => _options.CurrentValue;
-
     private readonly LiveRateLimiter _globalScriptExecution;
     private readonly LiveRateLimiter _globalRender;
 
@@ -24,6 +20,10 @@ public class RateLimiterRegistry : IRateLimiterRegistry
     private readonly ConcurrentDictionary<ulong, LiveRateLimiter> _perUserRender = new();
 
     private long _lastSweepTicks = Environment.TickCount64;
+
+    private readonly IOptionsMonitor<FloodCheckerOptions> _options;
+
+    private FloodCheckerOptions _settings => _options.CurrentValue;
 
     /// <summary>
     /// Construct a new instance of <see cref="RateLimiterRegistry"/>.

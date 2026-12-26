@@ -1,7 +1,6 @@
 namespace Grid.Bot.Grpc;
 
 using System;
-using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -11,27 +10,20 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
 
 using Discord.WebSocket;
 
-using Utility;
-using Grid.Bot.Observability;
-using Grid.Bot;
-
-using StructuredLogger = Microsoft.Extensions.Logging.ILogger<GridBotGrpcServer>;
+using Observability;
 
 /// <summary>
 /// gRPC extensions for the <see cref="IServiceProvider"/>
 /// </summary>
 public static class IServiceProviderExtensions
 {
-
-
-
     /// <summary>
     /// Implement the grid-bot gRPC server into the current service provider.
     /// </summary>
@@ -102,7 +94,7 @@ public static class IServiceProviderExtensions
                 (_, level) => level >= fileLevel);
         }
 
-        StructuredLogger structuredLogger = null;
+        ILogger<GridBotGrpcServer> sLogger = null;
 
         builder.Services.AddSingleton(client);
         builder.Services.AddSingleton(maintenanceOptions);
@@ -127,7 +119,7 @@ public static class IServiceProviderExtensions
                         });
 
                         LogTlsConfigured(
-                            structuredLogger,
+                            sLogger,
                             grpcSettings.GridBotGrpcServerEndpoint,
                             tlsEnabled: true,
                             outcome: "enabled");
@@ -139,7 +131,7 @@ public static class IServiceProviderExtensions
                             "Failed to configure gRPC with HTTPS; endpoint={endpoint}, outcome=fallback",
                             grpcSettings.GridBotGrpcServerEndpoint);
                         LogTlsFallback(
-                            structuredLogger,
+                            sLogger,
                             grpcSettings.GridBotGrpcServerEndpoint,
                             ex);
                     }
@@ -160,24 +152,24 @@ public static class IServiceProviderExtensions
         }
 
         var app = builder.Build();
-        structuredLogger = app.Services.GetRequiredService<StructuredLogger>();
+        sLogger = app.Services.GetRequiredService<ILogger<GridBotGrpcServer>>();
 
         if (!grpcSettings.GrpcServerUseTls)
             LogTlsConfigured(
-                structuredLogger,
+                sLogger,
                 grpcSettings.GridBotGrpcServerEndpoint,
                 tlsEnabled: false,
                 outcome: "disabled");
 
         LogServerStarting(
-            structuredLogger,
+            sLogger,
             grpcSettings.GridBotGrpcServerEndpoint,
             grpcSettings.GrpcServerUseTls);
 
         app.MapGrpcService<GridBotGrpcServer>();
 
         app.Lifetime.ApplicationStarted.Register(() => LogServerStarted(
-            structuredLogger,
+            sLogger,
             grpcSettings.GridBotGrpcServerEndpoint,
             grpcSettings.GrpcServerUseTls));
 
@@ -190,7 +182,7 @@ public static class IServiceProviderExtensions
             catch (Exception ex)
             {
                 LogServerFailed(
-                    structuredLogger,
+                    sLogger,
                     grpcSettings.GridBotGrpcServerEndpoint,
                     grpcSettings.GrpcServerUseTls,
                     ex);
@@ -200,42 +192,42 @@ public static class IServiceProviderExtensions
         }, TaskCreationOptions.LongRunning);
     }
 
-    internal static void LogServerStarting(StructuredLogger logger, string endpoint, bool tlsEnabled)
+    internal static void LogServerStarting(ILogger logger, string endpoint, bool tlsEnabled)
         => logger.LogInformation(
-            Grid.Bot.Observability.LogEventCatalog.GrpcServerStarting,
+            LogEventCatalog.GrpcServerStarting,
             "gRPC server lifecycle event for {endpoint}; TLS enabled: {tls_enabled}; outcome: {outcome}",
             endpoint,
             tlsEnabled,
             "starting");
 
-    internal static void LogServerStarted(StructuredLogger logger, string endpoint, bool tlsEnabled)
+    internal static void LogServerStarted(ILogger logger, string endpoint, bool tlsEnabled)
         => logger.LogInformation(
-            Grid.Bot.Observability.LogEventCatalog.GrpcServerStarted,
+            LogEventCatalog.GrpcServerStarted,
             "gRPC server lifecycle event for {endpoint}; TLS enabled: {tls_enabled}; outcome: {outcome}",
             endpoint,
             tlsEnabled,
             "started");
 
-    internal static void LogTlsConfigured(StructuredLogger logger, string endpoint, bool tlsEnabled, string outcome)
+    internal static void LogTlsConfigured(ILogger logger, string endpoint, bool tlsEnabled, string outcome)
         => logger.LogInformation(
-            Grid.Bot.Observability.LogEventCatalog.GrpcServerTlsConfigured,
+            LogEventCatalog.GrpcServerTlsConfigured,
             "gRPC TLS configuration event for {endpoint}; TLS enabled: {tls_enabled}; outcome: {outcome}",
             endpoint,
             tlsEnabled,
             outcome);
 
-    internal static void LogTlsFallback(StructuredLogger logger, string endpoint, Exception exception)
+    internal static void LogTlsFallback(ILogger logger, string endpoint, Exception exception)
         => logger.LogError(
-            Grid.Bot.Observability.LogEventCatalog.GrpcServerTlsFallback,
+            LogEventCatalog.GrpcServerTlsFallback,
             exception,
             "gRPC TLS configuration event for {endpoint}; TLS enabled: {tls_enabled}; outcome: {outcome}",
             endpoint,
             true,
             "fallback");
 
-    internal static void LogServerFailed(StructuredLogger logger, string endpoint, bool tlsEnabled, Exception exception)
+    internal static void LogServerFailed(ILogger logger, string endpoint, bool tlsEnabled, Exception exception)
         => logger.LogError(
-            Grid.Bot.Observability.LogEventCatalog.GrpcServerFailed,
+            LogEventCatalog.GrpcServerFailed,
             exception,
             "gRPC server lifecycle event for {endpoint}; TLS enabled: {tls_enabled}; outcome: {outcome}",
             endpoint,

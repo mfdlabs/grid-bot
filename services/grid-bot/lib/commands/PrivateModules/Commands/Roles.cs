@@ -24,12 +24,13 @@ public class Roles(IAdminUtility adminUtility) : ModuleBase
 {
     private readonly IAdminUtility _adminUtility = adminUtility ?? throw new ArgumentNullException(nameof(adminUtility));
 
-
     /// <summary>
     /// Updates the user's bot role.
     /// </summary>
     /// <param name="user">The user to update.</param>
     /// <param name="role">The role to update to.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="role"/> is not a valid role.</exception>
     [Command("update"), Summary("Updates the user's bot role.")]
     public async Task UpdateRoleAsync(IUser user, BotRole role = BotRole.Default)
     {
@@ -79,6 +80,7 @@ public class Roles(IAdminUtility adminUtility) : ModuleBase
     /// Blacklists the user.
     /// </summary>
     /// <param name="user">The user to blacklist.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("blacklist"), Summary("Blacklists the user.")]
     public async Task BlacklistUserAsync(IUser user)
     {
@@ -112,6 +114,7 @@ public class Roles(IAdminUtility adminUtility) : ModuleBase
     /// Unblacklists the user.
     /// </summary>
     /// <param name="user">The user to unblacklist.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("unblacklist"), Summary("Unblacklists the user.")]
     public async Task UnblacklistUserAsync(IUser user)
     {

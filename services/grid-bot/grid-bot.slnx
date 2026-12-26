@@ -24,21 +24,24 @@
     <Project Path="lib/client-settings/Grid.Bot.ClientSettings.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/grid-bot-tests-unit/src/Grid.Bot.Tests.Unit.csproj" />
-    <Project Path="tests/grid-bot-commands-tests-unit/src/Grid.Bot.Commands.Tests.Unit.csproj" />
-    <Project Path="tests/grid-bot-utility-tests-unit/src/Grid.Bot.Utility.Tests.Unit.csproj" />
-    <Project Path="tests/grid-bot-web-tests-unit/src/Grid.Bot.Web.Tests.Unit.csproj" />
-    <Project Path="tests/grid-bot-events-tests-unit/src/Grid.Bot.Events.Tests.Unit.csproj" />
-    <Project Path="tests/grid-bot-grpc-tests-unit/src/Grid.Bot.Grpc.Tests.Unit.csproj" />
-    <Project Path="tests/grid-port-management-tests-unit/src/Grid.PortManagement.Tests.Unit.csproj" />
-    <Project Path="tests/grid-process-management-core-tests-unit/src/Grid.ProcessManagement.Core.Tests.Unit.csproj" />
-    <Project Path="tests/grid-process-management-tests-unit/src/Grid.ProcessManagement.Tests.Unit.csproj" />
-    <Project Path="tests/grid-process-management-docker-tests-unit/src/Grid.ProcessManagement.Docker.Tests.Unit.csproj" />
-    <Project Path="tests/grid-bot-settings-tests-unit/src/Grid.Bot.Settings.Tests.Unit.csproj" />
-    <Project Path="tests/grid-bot-client-settings-tests-unit/src/Grid.Bot.ClientSettings.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-testing/src/Grid.Testing.csproj" />
+    <Project Path="../../tests/grid-bot-analyzers-tests-unit/src/Grid.Bot.Analyzers.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-bot-tests-unit/src/Grid.Bot.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-bot-commands-tests-unit/src/Grid.Bot.Commands.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-bot-utility-tests-unit/src/Grid.Bot.Utility.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-bot-web-tests-unit/src/Grid.Bot.Web.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-bot-events-tests-unit/src/Grid.Bot.Events.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-bot-grpc-tests-unit/src/Grid.Bot.Grpc.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-port-management-tests-unit/src/Grid.PortManagement.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-process-management-core-tests-unit/src/Grid.ProcessManagement.Core.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-process-management-tests-unit/src/Grid.ProcessManagement.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-process-management-docker-tests-unit/src/Grid.ProcessManagement.Docker.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-bot-settings-tests-unit/src/Grid.Bot.Settings.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-bot-client-settings-tests-unit/src/Grid.Bot.ClientSettings.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-client-tests-unit/src/Grid.Client.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-commands-tests-unit/src/Grid.Commands.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-diagnostics-tests-unit/src/Grid.Diagnostics.Tests.Unit.csproj" />
   </Folder>
-  <Project Path="src/Grid.Bot.csproj">
-    <BuildType Solution="Debug|*" Project="debug" />
-    <BuildType Solution="Release|*" Project="release" />
-  </Project>
+  <Project Path="../../tools/grid-bot-analyzers/Grid.Bot.Analyzers.csproj" />
+  <Project Path="src/Grid.Bot.csproj" />
 </Solution>

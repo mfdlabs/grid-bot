@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 
 using Prometheus;
+
 using Grid.Bot.Metrics;
 
 /// <summary>
@@ -40,6 +41,7 @@ public sealed class HttpServerResponseMiddleware : HttpServerMiddlewareBase
     /// <param name="context">The <see cref="HttpContext" />.</param>
     /// <returns>A <see cref="Task" />.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="context" /> cannot be null.</exception>
+    /// <exception cref="Exception">Rethrows any exception encountered during request processing.</exception>
     public async Task Invoke(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

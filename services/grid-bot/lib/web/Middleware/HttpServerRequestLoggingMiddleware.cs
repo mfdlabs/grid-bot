@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 
 using Microsoft.Extensions.Logging;
+
 using Grid.Bot.Observability;
 
 /// <summary>
@@ -14,8 +15,6 @@ using Grid.Bot.Observability;
 /// </summary>
 public sealed class HttpServerRequestLoggingMiddleware : HttpServerMiddlewareBase
 {
-
-
     private readonly RequestDelegate _next;
     private readonly ILogger<HttpServerRequestLoggingMiddleware> _logger;
 
@@ -41,6 +40,7 @@ public sealed class HttpServerRequestLoggingMiddleware : HttpServerMiddlewareBas
     /// </summary>
     /// <param name="context">The <see cref="HttpContext"/></param>
     /// <returns>An awaitable <see cref="Task"/></returns>
+    /// <exception cref="Exception">Rethrows any exception encountered during request processing.</exception>
     public async Task Invoke(HttpContext context)
     {
         var latency = Stopwatch.StartNew();

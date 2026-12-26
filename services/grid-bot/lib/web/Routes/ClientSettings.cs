@@ -9,7 +9,6 @@ using Microsoft.Extensions.Options;
 
 using Microsoft.Extensions.Logging;
 
-using Utility;
 using Extensions;
 using Bot.ClientSettings;
 
@@ -22,9 +21,10 @@ public class ClientSettings
     private const string _invalidAppNameError = "The application name is invalid."; // also used for denied access.
 
     private readonly IOptionsMonitor<ClientSettingsOptions> _options;
-    private ClientSettingsOptions _settings => _options.CurrentValue;
     private readonly ILogger<ClientSettings> _logger;
     private readonly IClientSettingsFactory _clientSettingsFactory;
+
+    private ClientSettingsOptions _settings => _options.CurrentValue;
 
     /// <summary>
     /// Construct a new instance of <see cref="ClientSettings"/>
@@ -48,6 +48,7 @@ public class ClientSettings
     /// Get application settings for the specified application.
     /// </summary>
     /// <param name="context">The <see cref="HttpContext" /></param>
+    /// <returns>A task representing the asynchronous operation.</returns>
     public async Task GetApplicationSettings(HttpContext context)
     {
         if (!context.Request.Query.TryGetValue(_applicationNameQueryParameter, out var applicationNameValues))

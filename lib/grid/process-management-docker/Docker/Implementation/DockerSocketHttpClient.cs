@@ -19,14 +19,6 @@ public class DockerSocketHttpClient
     {
         private string filename;
 
-        public UnixSocketEndPoint(string filename)
-        {
-            if (filename == null) throw new ArgumentNullException(nameof(filename));
-            if (filename == "") throw new ArgumentException("Cannot be empty.", nameof(filename));
-
-            this.filename = filename;
-        }
-
         public string Filename
         {
             get => filename;
@@ -34,6 +26,14 @@ public class DockerSocketHttpClient
         }
 
         public override AddressFamily AddressFamily => AddressFamily.Unix;
+
+        public UnixSocketEndPoint(string filename)
+        {
+            if (filename == null) throw new ArgumentNullException(nameof(filename));
+            if (filename == "") throw new ArgumentException("Cannot be empty.", nameof(filename));
+
+            this.filename = filename;
+        }
 
         public override EndPoint Create(SocketAddress socketAddress)
         {

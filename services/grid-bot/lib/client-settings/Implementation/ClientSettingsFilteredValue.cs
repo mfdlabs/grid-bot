@@ -7,6 +7,7 @@ using System.Collections.Generic;
 /// <summary>
 /// Represents a filtered value.
 /// </summary>
+/// <typeparam name="T">The type of the filtered value.</typeparam>
 public struct ClientSettingsFilteredValue<T>
 {
     private const char _filterDelimiter = ';';
@@ -68,6 +69,7 @@ public struct ClientSettingsFilteredValue<T>
     /// Implicit conversion of <see cref="ClientSettingsFilteredValue{T}"/> to <typeparamref name="T"/>
     /// </summary>
     /// <param name="value">The current <see cref="ClientSettingsFilteredValue{T}"/></param>
+    /// <returns>The raw value of type <typeparamref name="T"/>.</returns>
     public static implicit operator T(ClientSettingsFilteredValue<T> value) => value.Value;
 
     /// <summary>
@@ -76,6 +78,7 @@ public struct ClientSettingsFilteredValue<T>
     /// <param name="name">The raw name of the setting, used to determine the type of filter.</param>
     /// <param name="value">The string value of the setting.</param>
     /// <returns>A new filtered value.</returns>
+    /// <exception cref="ArgumentException">Thrown when the setting name does not end with the expected filter suffix or when the value has no entries.</exception>
     public static ClientSettingsFilteredValue<T> FromString(string name, string value)
     {
         if (!ClientSettingsNameHelper.IsFilteredSetting(name))

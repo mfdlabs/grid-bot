@@ -72,16 +72,19 @@ internal abstract class DockerOperationBase<TInput, TOutput>
                 return output;
             }
 
-            Logger.Warning(
-                "Docker operation completed; operation={0}, duration_ms={1}, outcome=unsuccessful",
+            Logger.LogWarning(
+                "Docker operation completed; operation={operation_name}, duration_ms={duration_ms}, outcome=unsuccessful",
                 _OperationName,
                 stopwatch.ElapsedMilliseconds);
         }
         catch (Exception ex)
         {
-            Logger.Error(
+            Logger.LogError(
                 ex,
-                $"Docker operation failed; operation={_OperationName}, duration_ms={stopwatch.ElapsedMilliseconds}, error_type={ex.GetType().Name}, outcome=exception");
+                "Docker operation failed; operation={operation_name}, duration_ms={duration_ms}, error_type={error_type}, outcome=exception",
+                _OperationName,
+                stopwatch.ElapsedMilliseconds,
+                ex.GetType().Name);
         }
 
         return default;
@@ -91,15 +94,15 @@ internal abstract class DockerOperationBase<TInput, TOutput>
     {
         if (_LogLevel == LogLevel.Debug)
         {
-            Logger.Debug(
-                "Docker operation completed; operation={0}, duration_ms={1}, outcome=success",
+            Logger.LogDebug(
+                "Docker operation completed; operation={operation_name}, duration_ms={duration_ms}, outcome=success",
                 _OperationName,
                 stopwatch.ElapsedMilliseconds);
             return;
         }
 
-        Logger.Information(
-            "Docker operation completed; operation={0}, duration_ms={1}, outcome=success",
+        Logger.LogInformation(
+            "Docker operation completed; operation={operation_name}, duration_ms={duration_ms}, outcome=success",
             _OperationName,
             stopwatch.ElapsedMilliseconds);
     }

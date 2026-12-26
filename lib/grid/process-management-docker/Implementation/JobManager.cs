@@ -7,6 +7,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 using Microsoft.Extensions.Logging;
 
@@ -18,6 +19,7 @@ using ClientSettings.Client;
 /// <summary>
 /// Represents the Docker implementation for <see cref="JobManagerBase"/>
 /// </summary>
+[SuppressMessage("Style", "GRID006:Match the filename to the type", Justification = "Provides clarity with usage not by file name.")]
 public class DockerJobManager : JobManagerBase
 {
     private readonly Uri _DockerSocketUri = new("unix:/var/run/docker.sock");
@@ -91,7 +93,7 @@ public class DockerJobManager : JobManagerBase
         }
         catch (Exception ex)
         {
-            Logger.Error("Error in UpdateGridServerInstance: {0}", ex);
+            Logger.LogError(ex, "Error in UpdateGridServerInstance");
 
             return false;
         }
@@ -113,12 +115,12 @@ public class DockerJobManager : JobManagerBase
         if (!isStartup)
         {
             var delay = Random.Shared.Next((int)_GridServerSettings.MaxDelayBeforeFetchingNewGridServerContainer.TotalMilliseconds);
-            Logger.Information("OnGridServerVersionChange. Sleeping before fetching new Grid Server container. Sleep Duration (ms): {0}.", delay);
+            Logger.LogInformation("OnGridServerVersionChange. Sleeping before fetching new Grid Server container. Sleep Duration (ms): {delay_ms}.", delay);
 
             Thread.Sleep(delay);
         }
 
-        Logger.Information("OnGridServerVersionChange. Fetching new Grid Server container.");
+        Logger.LogInformation("OnGridServerVersionChange. Fetching new Grid Server container.");
 
         return _DockerAuthority.CreateImageWithRetries(_GridServerSettings.GridServerImageName, newGridServerVersion);
     }
@@ -131,7 +133,7 @@ public class DockerJobManager : JobManagerBase
     protected override IReadOnlyCollection<GameJob> FindUnexpectedExitGameJobs()
     {
         var containers = ListRunningContainers();
-        Logger.Information("FindUnexpectedExitGameJobs. Got {0} running containers.", containers.Count);
+        Logger.LogInformation("FindUnexpectedExitGameJobs. Got {container_count} running containers.", containers.Count);
 
         var activeJobs = ActiveJobs.Cast<KeyValuePair<Job, GridServerDockerContainer>>().ToArray();
         var jobs = new Dictionary<string, GameJob>();
@@ -174,8 +176,8 @@ public class DockerJobManager : JobManagerBase
         long cpuquota = config.CPUQuota;
         double maximumCores = _DockerAuthority.CalculatePhysicalCores(cpuperiod, cpuquota);
 
-        Logger.Information(
-            "Found a running GridServer container. Container ID = {0} with name {1} on TCP port: {2} with Grid Server Version: {3}, applicationName: {4}, bucketName: {5}, maximumCores: {6}, maximumMemoryInMegabytes: {7}",
+        Logger.LogInformation(
+            "Found a running GridServer container. Container ID = {container_id} with name {container_name} on TCP port: {tcp_port} with Grid Server Version: {grid_server_version}, applicationName: {application_name}, bucketName: {bucket_name}, maximumCores: {maximum_cores}, maximumMemoryInMegabytes: {maximum_memory_in_megabytes}",
             dockerContainer.Container.ID,
             containerName,
             tcpPort,
@@ -220,7 +222,7 @@ public class DockerJobManager : JobManagerBase
         }
         catch (Exception ex)
         {
-            Logger.Error(ex, "Docker container listing failed; outcome=empty_result");
+            Logger.LogError(ex, "Docker container listing failed; outcome=empty_result");
 
             return Array.Empty<ContainerListResponse>();
         }
@@ -230,44 +232,46 @@ public class DockerJobManager : JobManagerBase
     {
         try
         {
-            Logger.Information("Docker connection attempt started; endpoint={0}, transport=socket", _DockerSocketUri);
+            Logger.LogInformation("Docker connection attempt started; endpoint={endpoint}, transport=socket", _DockerSocketUri);
 
             var client = new DockerClientConfiguration(_DockerSocketUri).CreateClient();
             var versionResponse = client.System.GetVersionAsync().GetAwaiter().GetResult();
 
-            Logger.Information(
-                "Docker connection completed; transport=socket, version={0}, outcome=connected",
+            Logger.LogInformation(
+                "Docker connection completed; transport=socket, version={version}, outcome=connected",
                 versionResponse.Version);
 
             return client;
         }
         catch (Exception exc)
         {
-            Logger.Warning(
-                "Docker socket connection failed; endpoint={0}, fallback_endpoint={1}, error_type={2}",
+            Logger.LogWarning(
+                "Docker socket connection failed; endpoint={endpoint}, fallback_endpoint={fallback_endpoint}, error_type={error_type}",
                 _DockerSocketUri,
                 _DockerHttpUri,
                 exc.GetType().Name);
 
             try
             {
-                Logger.Information("Docker connection attempt started; endpoint={0}, transport=http", _DockerHttpUri);
+                Logger.LogInformation("Docker connection attempt started; endpoint={endpoint}, transport=http", _DockerHttpUri);
 
                 var client = new DockerClientConfiguration(_DockerHttpUri).CreateClient();
                 var versionResponse = client.System.GetVersionAsync().GetAwaiter().GetResult();
 
-                Logger.Information(
-                    "Docker connection completed; transport=http, version={0}, outcome=connected",
+                Logger.LogInformation(
+                    "Docker connection completed; transport=http, version={version}, outcome=connected",
                     versionResponse.Version);
 
                 return client;
             }
             catch (Exception ex)
             {
-                Logger.Error(
+                Logger.LogError(
                     ex,
-                    $"Docker connection failed; socket_endpoint={_DockerSocketUri}, http_endpoint={_DockerHttpUri}, outcome=unavailable");
-                throw new Exception(string.Format("Unable to connect to Docker socket at {0}: {1}", _DockerHttpUri, ex));
+                    "Docker connection failed; socket_endpoint={socket_endpoint}, http_endpoint={http_endpoint}, outcome=unavailable",
+                    _DockerSocketUri,
+                    _DockerHttpUri);
+                throw new Exception($"Unable to connect to Docker socket at {_DockerHttpUri}: {ex}");
             }
         }
     }

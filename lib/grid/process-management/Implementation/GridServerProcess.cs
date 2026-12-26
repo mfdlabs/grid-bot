@@ -2,16 +2,18 @@
 
 using System;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Collections.Generic;
 
 using Microsoft.Extensions.Logging;
-using Commands;
 
 using Core;
+using Commands;
 
 /// <summary>
 /// Represents the Docker implementation of <see cref="GridServerInstanceBase"/>
 /// </summary>
+[SupportedOSPlatform("Windows")]
 public sealed class GridServerProcess : GridServerInstanceBase
 {
     private const int _MillisecondToSecond = 1000;
@@ -69,8 +71,8 @@ public sealed class GridServerProcess : GridServerInstanceBase
 
         _FileHelper = fileHelper ?? new GridServerFileHelper(gridServerSettings);
 
-        Logger.Information(
-            "Constructing GridServerProcess, ProcessName = {0}, Port = {1}, Version = {2}",
+        Logger.LogInformation(
+            "Constructing GridServerProcess, ProcessName = {process_name}, Port = {port}, Version = {version}",
             ProcessName,
             Port,
             Version
@@ -81,8 +83,8 @@ public sealed class GridServerProcess : GridServerInstanceBase
     public override bool Start()
     {
         var stopwatch = Stopwatch.StartNew();
-        Logger.Information(
-            "Grid server process start started; process={0}, port={1}, version={2}",
+        Logger.LogInformation(
+            "Grid server process start started; process={process}, port={port}, version={version}",
             ProcessName,
             Port,
             Version);
@@ -99,16 +101,16 @@ public sealed class GridServerProcess : GridServerInstanceBase
 
             if (!started)
             {
-                Logger.Error(
-                    "Grid server process start failed; process={0}, port={1}, outcome=process_not_started",
+                Logger.LogError(
+                    "Grid server process start failed; process={process_name}, port={port}, outcome=process_not_started",
                     ProcessName,
                     Port);
                 return false;
             }
 
             var ready = WaitForProcessStart();
-            Logger.Information(
-                "Grid server process start completed; process={0}, duration_ms={1}, outcome={2}",
+            Logger.LogInformation(
+                "Grid server process start completed; process={process_name}, duration_ms={duration_ms}, outcome={outcome}",
                 ProcessName,
                 stopwatch.ElapsedMilliseconds,
                 ready ? "ready" : "not_ready");
@@ -116,9 +118,11 @@ public sealed class GridServerProcess : GridServerInstanceBase
         }
         catch (Exception ex)
         {
-            Logger.Error(
+            Logger.LogError(
                 ex,
-                $"Grid server process start failed; process={ProcessName}, duration_ms={stopwatch.ElapsedMilliseconds}, outcome=exception");
+                "Grid server process start failed; process={process_name}, duration_ms={duration_ms}, outcome=exception",
+                ProcessName, 
+                stopwatch.ElapsedMilliseconds);
             throw;
         }
     }
@@ -138,9 +142,9 @@ public sealed class GridServerProcess : GridServerInstanceBase
 
         if (!string.IsNullOrEmpty(_GridServerSettings.GridServerApplicationSettingsFileName))
         {
-            Logger.Information("GetArguments. Adding -SettingsFile command line option: {0}", _GridServerSettings.GridServerApplicationSettingsFileName);
+            Logger.LogInformation("GetArguments. Adding -SettingsFile command line option: {option}", _GridServerSettings.GridServerApplicationSettingsFileName);
 
-            arguments.AddRange(new[] { "-SettingsFile", _GridServerSettings.GridServerApplicationSettingsFileName });
+            arguments.AddRange(["-SettingsFile", _GridServerSettings.GridServerApplicationSettingsFileName]);
         }
 
         arguments.Add(Port.ToString());
@@ -161,16 +165,20 @@ public sealed class GridServerProcess : GridServerInstanceBase
         }
         catch (Exception ex)
         {
-            var format = string.Format(
-                "Error waiting for Grid Server Service to become available. Process Name: {0}, Version: {1}. Exception: {2}",
+            Logger.LogError(
+                ex, 
+                "Error waiting for Grid Server Service to become available. Process Name: {process_name}, Version: {version}",
                 ProcessName,
-                Version,
-                ex
+                Version
             );
 
-            Logger.Error(ex, format);
-
-            throw new Exception(format);
+            throw new Exception(
+                string.Format(
+                    "Error waiting for Grid Server Service to become available. Process Name: {0}, Version: {1}. Exception: {2}",
+                    ProcessName,
+                    Version,
+                    ex
+            ));
         }
     }
 
@@ -214,15 +222,16 @@ public sealed class GridServerProcess : GridServerInstanceBase
             _Process.Dispose();
             _Disposed = true;
 
-            Logger.Information(
-                "Grid server process disposed; process={0}, outcome=disposed",
+            Logger.LogInformation(
+                "Grid server process disposed; process={process_name}, outcome=disposed",
                 ProcessName);
         }
         catch (Exception ex)
         {
-            Logger.Error(
+            Logger.LogError(
                 ex,
-                $"Grid server process disposal failed; process={ProcessName}, outcome=exception");
+                "Grid server process disposal failed; process={process_name}, outcome=exception",
+                ProcessName);
             throw;
         }
     }

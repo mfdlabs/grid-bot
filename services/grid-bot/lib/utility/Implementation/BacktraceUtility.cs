@@ -1,20 +1,21 @@
 ﻿namespace Grid.Bot.Utility;
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Collections.Generic;
 
 using Prometheus;
-using Grid.Bot.Metrics;
-using Grid.Bot.Observability;
 
 using Microsoft.Extensions.Options;
 
 using Backtrace;
 using Backtrace.Model;
 using Backtrace.Interfaces;
+
+using Grid.Bot.Metrics;
+using Grid.Bot.Observability;
 
 using StructuredLogger = Microsoft.Extensions.Logging.ILogger;
 using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
@@ -24,7 +25,10 @@ using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
 /// </summary>
 public class BacktraceUtility : IBacktraceUtility
 {
+    private readonly Microsoft.Extensions.Logging.ILogger<BacktraceUtility> _structuredLogger;
+    private readonly BacktraceClient _client;
 
+    private static readonly Counter _uploadExceptionCounter = GridBotMetrics.Backtrace.Uploads;
 
     private static string LogFileDirectory =>
         Environment.GetEnvironmentVariable("DEFAULT_LOG_FILE_DIRECTORY")
@@ -32,10 +36,9 @@ public class BacktraceUtility : IBacktraceUtility
             ? Path.Combine(Path.GetTempPath(), "mfdlabs", "logs")
             : Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), "MFDLABS", "Logs"));
 
-    private readonly Microsoft.Extensions.Logging.ILogger<BacktraceUtility> _structuredLogger;
-    private readonly BacktraceClient _client;
-
-    private static readonly Counter _uploadExceptionCounter = GridBotMetrics.Backtrace.Uploads;
+    
+    /// <inheritdoc cref="IBacktraceUtility.Client"/>
+    public IBacktraceClient Client => _client;
 
     /// <summary>
     /// Construct a new instance of <see cref="BacktraceUtility"/>.
@@ -50,9 +53,8 @@ public class BacktraceUtility : IBacktraceUtility
         Microsoft.Extensions.Logging.ILogger<BacktraceUtility> structuredLogger,
         IOptionsMonitor<BacktraceOptions> backtraceOptions)
     {
-        if (backtraceOptions == null)
-            throw new ArgumentNullException(nameof(backtraceOptions));
-            
+        ArgumentNullException.ThrowIfNull(backtraceOptions);
+
         _structuredLogger = structuredLogger ?? throw new ArgumentNullException(nameof(structuredLogger));
 
         var backtraceSettings = backtraceOptions.CurrentValue;
@@ -67,9 +69,6 @@ public class BacktraceUtility : IBacktraceUtility
             _client = new BacktraceClient(bckTraceCreds);
         }
     }
-
-    /// <inheritdoc cref="IBacktraceUtility.Client"/>
-    public IBacktraceClient Client => _client;
 
     /// <inheritdoc cref="IBacktraceUtility.UploadException(Exception)"/>
     public void UploadException(Exception ex)
@@ -134,7 +133,7 @@ public class BacktraceUtility : IBacktraceUtility
         if (logFiles.Length == 0)
         {
             LogLogFileUpload(_structuredLogger, 0, delete, "no_files");
-        
+
             return null;
         }
 

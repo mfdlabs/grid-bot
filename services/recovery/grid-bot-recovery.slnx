@@ -1,8 +1,5 @@
 <Solution>
   <Project Path="../grid-bot/lib/observability/Grid.Bot.Observability.csproj" />
-  <Project Path="src/Grid.Bot.Recovery.csproj">
-    <BuildType Solution="Debug|*" Project="debug" />
-    <BuildType Solution="Release|*" Project="release" />
-  </Project>
+  <Project Path="src/Grid.Bot.Recovery.csproj" />
   <Project Path="tests/grid-bot-recovery-tests-unit/src/Grid.Bot.Recovery.Tests.Unit.csproj" />
 </Solution>

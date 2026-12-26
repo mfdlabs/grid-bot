@@ -11,15 +11,13 @@ using Discord.WebSocket;
 using Discord.Commands;
 
 using Microsoft.Extensions.Options;
-
-using Prometheus;
-using Grid.Bot.Metrics;
-
 using Microsoft.Extensions.Logging;
 
 using Utility;
 using Commands;
-using Extensions;
+
+#pragma warning disable CS1734 // XML comment has a paramref tag, but there is no parameter by that name
+#pragma warning disable CS1572 // XML comment has a param tag, but there is no parameter by that name
 
 /// <summary>
 /// Invoked when slash commands are executed.
@@ -36,19 +34,27 @@ using Extensions;
 /// - <paramref name="discordRolesOptions"/> cannot be null.
 /// </exception>
 public class OnCommandExecuted(
+#pragma warning restore CS1572 // XML comment has a param tag, but there is no parameter by that name
+#pragma warning restore CS1734 // XML comment has a paramref tag, but there is no parameter by that name
     ILogger<OnCommandExecuted> logger,
-    IBacktraceUtility backtraceUtility,
-    IOptionsMonitor<DiscordRolesOptions> discordRolesOptions
+    IBacktraceUtility backtraceUtility
+#if !DEBUG
+    ,IOptionsMonitor<DiscordRolesOptions> discordRolesOptions
+#endif
 )
 {
     private const string UnhandledExceptionOccurredFromCommand = "An error occured with the command:";
 
+#if !DEBUG
     private readonly IOptionsMonitor<DiscordRolesOptions> _discordRolesOptions = discordRolesOptions ?? throw new ArgumentNullException(nameof(discordRolesOptions));
-
-    private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
+#endif
 
     private readonly ILogger<OnCommandExecuted> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IBacktraceUtility _backtraceUtility = backtraceUtility ?? throw new ArgumentNullException(nameof(backtraceUtility));
+
+#if !DEBUG
+    private DiscordRolesOptions _discordRolesSettings => _discordRolesOptions.CurrentValue;
+#endif
 
     /// <summary>
     /// Invoke the handler.
@@ -56,6 +62,7 @@ public class OnCommandExecuted(
     /// <param name="command">The <see cref="Optional{T}"/>.</param>
     /// <param name="context">The <see cref="IInteractionContext"/>.</param>
     /// <param name="result">The <see cref="IResult"/>.</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     public async Task Invoke(Optional<CommandInfo> command, ICommandContext context, IResult result)
     {
         if (context.Message is not SocketUserMessage message)

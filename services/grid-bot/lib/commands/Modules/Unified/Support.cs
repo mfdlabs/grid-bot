@@ -23,9 +23,9 @@ using TextCommandModuleBase = Discord.Commands.ModuleBase;
 using InteractionModuleBase = Discord.Interactions.InteractionModuleBase;
 
 
-/// <remarks>
+/// <summary>
 /// Construct a new instance of <see cref="Support"/>.
-/// </remarks>
+/// </summary>
 /// <param name="globalOptions">The <see cref="GlobalOptions"/>.</param>
 /// <param name="jobManager">The <see cref="IJobManager"/>.</param>
 /// <exception cref="ArgumentNullException">
@@ -67,6 +67,8 @@ public class Support(
     /// <summary>
     /// Gets informational links for the bot, in a stylish embed.
     /// </summary>
+    /// <param name="context">The command context.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     public async Task GetGeneralInformationAsync(IUnifiedCommandContext context)
     {
         var entryAssembly = Assembly.GetEntryAssembly();
@@ -95,6 +97,9 @@ public class Support(
 #region MODULE PROXIES
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
+#pragma warning disable GRID004 // Place types in the appropriate folder
+#pragma warning disable GRID005 // Use one type per file
+#pragma warning disable GRID010 // Document public and protected declarations
 
 [TextCommandGroup("support"), TextCommandSummary("Commands used for grid-bot-support.")]
 public class SupportTextCommand(Support supportCommand) : TextCommandModuleBase
@@ -119,6 +124,9 @@ public class SupportInteraction(Support supportCommand) : InteractionModuleBase
         => await _supportCommand.GetGeneralInformationAsync(new UnifiedCommandContext(Context)).ConfigureAwait(false);
 }
 
+#pragma warning restore GRID010 // Document public and protected declarations
+#pragma warning restore GRID005 // Use one type per file
+#pragma warning restore GRID004 // Place types in the appropriate folder
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 
 #endregion

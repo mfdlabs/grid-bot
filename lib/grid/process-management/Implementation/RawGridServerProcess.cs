@@ -4,10 +4,12 @@ using System;
 using System.IO;
 using System.Net;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 
 using Microsoft.Extensions.Logging;
 
 /// <inheritdoc cref="IRawGridServerProcess"/>
+[SupportedOSPlatform("Windows8.1")]
 [DebuggerDisplay($"{{{nameof(ToString)}(), nq}}")]
 internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
 {
@@ -16,6 +18,18 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
 
     private ILogger _logger;
     private bool _disposed;
+
+    /// <inheritdoc cref="IRawGridServerProcess.RawProcess"/>
+    public Process RawProcess => _process;
+
+    /// <inheritdoc cref="IRawGridServerProcess.HasExited"/>
+    public bool HasExited => _disposed || _process.SafeGetHasExited();
+
+    /// <inheritdoc cref="IRawGridServerProcess.EndPoint"/>
+    public IPEndPoint EndPoint => _endpoint;
+
+    /// <inheritdoc cref="IRawGridServerProcess.IsDisposed"/>
+    public bool IsDisposed => _disposed;
 
     /// <summary>
     /// Construct a new instance of <see cref="RawGridServerProcess"/>
@@ -49,18 +63,6 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
         _endpoint = endPoint ?? throw new ArgumentNullException(nameof(endPoint));
     }
 
-    /// <inheritdoc cref="IRawGridServerProcess.RawProcess"/>
-    public Process RawProcess => _process;
-
-    /// <inheritdoc cref="IRawGridServerProcess.HasExited"/>
-    public bool HasExited => _disposed || _process.SafeGetHasExited();
-
-    /// <inheritdoc cref="IRawGridServerProcess.EndPoint"/>
-    public IPEndPoint EndPoint => _endpoint;
-
-    /// <inheritdoc cref="IRawGridServerProcess.IsDisposed"/>
-    public bool IsDisposed => _disposed;
-
     /// <inheritdoc cref="IRawGridServerProcess.SetLogger(ILogger)"/>
     public void SetLogger(ILogger logger)
     {
@@ -72,8 +74,8 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
     {
         var (didClose, errorCode) = _process.ForceKill();
 
-        _logger?.Information(
-            "Raw grid server process kill completed; process_id={0}, closed={1}, error_code={2}",
+        _logger?.LogInformation(
+            "Raw grid server process kill completed; process_id={process_id}, closed={closed}, error_code={error_code}",
             _process.Id,
             didClose,
             errorCode);
@@ -94,8 +96,8 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
 
         _disposed = true;
 
-        _logger?.Debug(
-            "Raw grid server process disposed; endpoint={0}",
+        _logger?.LogDebug(
+            "Raw grid server process disposed; endpoint={endpoint}",
             _endpoint);
     }
 
@@ -111,8 +113,8 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
     {
         if (!HasExited)
         {
-            _logger?.Debug(
-                "Raw grid server process start skipped; endpoint={0}, outcome=already_running",
+            _logger?.LogDebug(
+                "Raw grid server process start skipped; endpoint={endpoint}, outcome=already_running",
                 _endpoint);
             return true;
         }
@@ -122,8 +124,8 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
             _endpoint = new IPEndPoint(IPAddress.Loopback, port);
             _process = proc;
 
-            _logger?.Information(
-                "Raw grid server process adopted; process_id={0}, port={1}, outcome=existing_process",
+            _logger?.LogInformation(
+                "Raw grid server process adopted; process_id={process_id}, port={port}, outcome=existing_process",
                 proc.Id,
                 port);
             return true;
@@ -162,8 +164,8 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
             _process = Process.Start(startInfo);
 
             var started = !_process.HasExited;
-            _logger?.Information(
-                "Raw grid server process start completed; process_id={0}, port={1}, outcome={2}",
+            _logger?.LogInformation(
+                "Raw grid server process start completed; process_id={process_id}, port={port}, outcome={outcome}",
                 _process.Id,
                 port,
                 started ? "started" : "exited");
@@ -171,9 +173,10 @@ internal class RawGridServerProcess : IRawGridServerProcess, IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.Error(
+            _logger?.LogError(
                 ex,
-                $"Raw grid server process start failed; port={port}, outcome=exception");
+                "Raw grid server process start failed; port={port}, outcome=exception",
+                port);
             throw;
         }
     }

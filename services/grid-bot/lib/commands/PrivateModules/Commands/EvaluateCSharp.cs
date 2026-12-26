@@ -9,7 +9,6 @@ using System.Reflection;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 using Discord;
@@ -48,23 +47,21 @@ public partial class EvaluateCSharp(
     private const int _maxResultLength = EmbedFieldBuilder.MaxFieldValueLength - 8;
 
     private readonly IOptionsMonitor<ScriptsOptions> _scriptsOptions = scriptsOptions ?? throw new ArgumentNullException(nameof(scriptsOptions));
-
-    private ScriptsOptions _scriptsSettings => _scriptsOptions.CurrentValue;
     private readonly IOptionsMonitor<CommandsOptions> _commandsOptions = commandsOptions ?? throw new ArgumentNullException(nameof(commandsOptions));
 
-    private CommandsOptions _commandsSettings => _commandsOptions.CurrentValue;
-
     private static readonly TimeSpan _scriptExecutionTimeout = TimeSpan.FromSeconds(10);
-
     private static readonly Assembly _evalRunnerAssembly = typeof(ResultModel).Assembly;
     private static readonly string _evalRunnerProgram = _evalRunnerAssembly.GetName().Name;
     private static readonly string _evalRunnerFullPath =
         Path.Combine(
             Path.GetDirectoryName(_evalRunnerAssembly.Location),
-            RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+            OperatingSystem.IsWindowsVersionAtLeast(5, 1, 2600)
                 ? _evalRunnerProgram + ".exe"
                 : _evalRunnerProgram
         );
+
+    private ScriptsOptions _scriptsSettings => _scriptsOptions.CurrentValue;
+    private CommandsOptions _commandsSettings => _commandsOptions.CurrentValue;
 
     static EvaluateCSharp()
     {
@@ -204,6 +201,7 @@ public partial class EvaluateCSharp(
     /// Evaluates C# code.
     /// </summary>
     /// <param name="script">The code to evaluate.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     [Command("eval"), Summary("Execute a script via raw text.")]
     public async Task EvaluateCodeFromTextAsync([Remainder] string script = "")
     {

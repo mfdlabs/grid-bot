@@ -3,17 +3,10 @@ namespace Grid.Bot;
 using System;
 using System.Collections.Generic;
 
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 
 using VaultSharp;
-
-/// <summary>
-/// Maps a Vault secret path to a configuration section.
-/// </summary>
-/// <param name="Section">The section, or null for the root.</param>
-/// <param name="Path">The secret path relative to the source's prefix.</param>
-public sealed record VaultSecretMapping(string Section, string Path);
 
 /// <summary>
 /// An <see cref="IConfigurationSource"/> that reads one or more KV v2 secrets from Vault,

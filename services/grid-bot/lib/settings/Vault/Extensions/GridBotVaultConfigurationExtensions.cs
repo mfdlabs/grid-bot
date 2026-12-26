@@ -3,8 +3,8 @@ namespace Grid.Bot;
 using System;
 using System.Collections.Generic;
 
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 
 using VaultSharp;
 

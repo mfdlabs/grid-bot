@@ -427,6 +427,175 @@ New code should:
 - Add metrics and structured logging for operationally important behavior.
 - Consider development, staging, and production configuration differences.
 
+## C# coding conventions
+
+For C# additions and edits, follow these conventions in addition to the repository's existing style.
+
+### File and folder layout
+
+- Place executable projects under `src` and libraries under their component directory, for example `lib/grid/` or `services/grid-bot/lib/`.
+- Name project folders in kebab-case: use lowercase words separated by hyphens, such as `grid-bot-analyzers` or `grid-port-management-tests-unit`. This applies to project directories, not type-category folders such as `Interfaces` and `Implementation`.
+- Existing code uses descriptive component folders rather than forcing every type into a single top-level layout. Group new types within the relevant component folder:
+
+  | Folder | Purpose |
+  |---|---|
+  | `Enums` | Enum types |
+  | `Exceptions` | Exception types |
+  | `Extensions` | Static extension-method classes |
+  | `Interfaces` | Interface types; prefix interfaces with `I`, such as `IUser` |
+  | `Implementation` | Classes that implement interfaces |
+  | `Factories` | Factory classes, even when they implement an interface |
+  | `Models` | Classes or structs that provide a structured view of model data |
+  | `Operations` | Docker operations or other discrete operation implementations |
+  | `Events` | Discord and runtime event handlers |
+  | `Routes` | HTTP route implementations |
+  | `Options` | Configuration and options classes |
+
+- Subfolders are allowed within these folders when they improve grouping. Use existing component folders such as `Commands`, `Settings`, `Metrics`, `Monitoring`, or `Middleware` when they describe the code more precisely.
+- If a type does not fit a project folder category, place it in the component or project root rather than introducing an unrelated top-level folder.
+- Generally, keep only one type in a file. Name the file with PascalCase and match the contained type name.
+- For a large type with a substantial nested or partial implementation, use `partial` and name supporting files `Type.PascalCaseName.cs` after the nested type or their function, such as `GridBotMetrics.cs` and `GridBotMetrics.Commands.cs`.
+
+### Documentation
+
+Add XML documentation comments to every public or protected type and member whose containing types are also public or protected. Members of internal or private types are excluded. This includes types, methods, properties, constructors, fields where publicly exposed, enums, and delegates. Document generic parameters, parameters, return values, exceptions, and relevant references when they apply.
+
+```csharp
+/// <summary>
+/// Allocates available grid server ports.
+/// </summary>
+public interface IPortAllocator
+{
+    /// <summary>
+    /// Allocates the next available port.
+    /// </summary>
+    /// <returns>The allocated port.</returns>
+    int Allocate();
+}
+
+/// <summary>
+/// Parses a script type from configuration.
+/// </summary>
+/// <param name="value">The configuration value.</param>
+/// <returns>The parsed script type.</returns>
+/// <exception cref="ArgumentException"><paramref name="value"/> is not supported.</exception>
+public static ScriptType ParseScriptType(string value)
+{
+    // Implementation
+}
+```
+
+Delegate XML documentation follows the same rules as public methods, including type parameters, parameters, and return values.
+
+### Namespaces and using directives
+
+- Keep namespaces aligned with the existing component: for example `Grid`, `Grid.Bot`, `Grid.Bot.Grpc`, or `Grid.Bot.ClientSettings`.
+- Use file-scoped namespaces where supported; violations reported by the namespace style analyzer are build errors.
+- Group and sort `using` directives by dependency scope:
+  1. `System`
+  2. NuGet packages
+  3. Project namespaces
+- You may also group namespaces by a shared prefix, from their base namespace up to their common namespace. A namespace group may contain both project and external dependencies.
+- Within each group, order namespace names by length: shortest names first and longest names last. Equal-length names may be ordered either way.
+- Separate using groups with a blank line; length ordering restarts in each group.
+- Otherwise, put project-related namespaces after third-party and NuGet namespaces.
+- Place all `using x = y` alias directives together after regular namespace `using` directives in the same scope and its nested namespace scopes. Sibling block namespaces are independent. Global using directives form a separate preceding section because C# requires them before non-global usings; place global aliases last within that section.
+- Use aliases only when they improve clarity or resolve naming conflicts. For aliases already used in this repository, see [`IClientSettingsFactory.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/client-settings/Interfaces/IClientSettingsFactory.cs), [`IServiceCollectionExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/src/Extensions/IServiceCollectionExtensions.cs), [`ExecuteScript.cs`](https://github.com/mfdlabs/grid-bot/blob/master/services/grid-bot/lib/commands/Modules/Unified/ExecuteScript.cs), and [`ProcessExtensions.cs`](https://github.com/mfdlabs/grid-bot/blob/master/lib/grid/process-management/Extensions/ProcessExtensions.cs).
+
+```csharp
+namespace Grid.Bot.ClientSettings;
+
+// System first, ordered by namespace length
+using System;
+using System.Threading.Tasks;
+using System.Collections.Generic;
+
+// NuGet packages
+using Prometheus;
+
+// Project and solution namespaces, ordered by namespace length
+using Grid;
+using Grid.Bot.Settings;
+using Grid.Bot.Utility;
+
+// Aliases come last, after all regular using directives
+using Secrets = System.Collections.Generic.IDictionary<string, object>;
+
+/// <summary>
+/// An example client settings interface.
+/// </summary>
+public interface IExampleClientSettings
+{
+    /// <summary>
+    /// Gets the application settings.
+    /// </summary>
+    IDictionary<string, Secrets> Settings { get; }
+}
+```
+
+For example, `Grid.PortManagement` and `Grid.ProcessManagement.Core` can be grouped under `Grid`; `Grid.ProcessManagement` and `Grid.ProcessManagement.Core` can instead be grouped under `Grid.ProcessManagement`. Adding `using Grid;` to the latter group makes `Grid` its shared prefix.
+
+### Type structure
+
+Within classes, use this member order:
+
+1. Nested types
+2. Fields: private, protected, then public
+3. Properties: private, protected, then public
+4. Constructors
+5. Methods
+
+Constructors and methods are not ordered solely by accessibility, but private and protected members generally precede public constructors and methods.
+
+```csharp
+public class Test
+{
+    private class Nested
+    {
+    }
+
+    private readonly string _field1 = "foo";
+    private int _field2;
+
+    protected double _field3;
+
+    private int Prop1 => _field2;
+
+    public double Prop2 => _field3;
+
+    public Test(int arg1, double arg2)
+    {
+        _field2 = arg1;
+        _field3 = arg2;
+    }
+
+    public void Print()
+    {
+        Console.WriteLine($"Field1: {_field1}, Field2: {_field2}");
+    }
+}
+```
+
+### Automated checks
+
+The repository's `.editorconfig` enables errors for block-scoped namespaces and type names that do not follow PascalCase or the `I`-prefixed interface convention, including in unit tests. Builds report these style diagnostics through `EnforceCodeStyleInBuild`. Convention violations fail builds; unrelated warnings retain their existing severity.
+
+Projects, including unit tests, generate XML documentation and report missing documentation as compiler error `CS1591`. Existing explicit suppressions still apply, including those in generated clients. The repository's analyzer reports `GRID001` when regular using directives are not ordered by length within a dependency group and `GRID002` when aliases precede regular usings in the same scope or a nested namespace scope. Sibling namespaces are checked independently, and global usings are checked separately from non-global usings.
+
+`GRID003` checks the project directory name and, for projects in a `src` directory, its parent project folder for kebab-case. `GRID004` checks top-level enums, interfaces, exception classes, extension-method classes, and classes named with a `Factory` suffix against their corresponding folders. It checks classes implementing any interface, including inherited and framework interfaces, against `Implementation` or an applicable specialized folder. Subfolders are accepted; nested types, generated code, and files linked from outside the project directory are excluded. Both diagnostics are errors.
+
+`GRID005` reports an error when a file declares more than one distinct top-level type. `GRID006` checks that filenames match the type name and use PascalCase; partial types may use `Type.PascalCaseName.cs` or multiple PascalCase suffixes. Nested types and generated files are excluded. The descriptive value of a partial filename remains a manual check.
+
+`GRID007` reports errors for the documented class-member kind order, and `GRID008` reports errors for the accessibility order of fields and properties, including indexers. These checks run separately for each class or record-class declaration, including nested classes; they do not compare separate partial declarations. Combined protected accessibilities are treated as protected, while internal-only members are not assigned an accessibility position. Events, operators, and destructors are not ordered by these rules. Constructors and methods are not sorted by accessibility.
+
+`GRID009` checks the order and blank-line separation of dependency groups using resolved symbols and project-reference assemblies, while allowing contiguous namespaces with the same base namespace to share a group across dependency categories. Namespaces shared by project and external assemblies are treated as external for dependency classification; unresolved names cannot be classified. The standard using organizer does not implement the required length ordering.
+
+`GRID010` checks public and protected declarations for nonempty summaries and applicable parameter, type parameter, and return documentation, excluding declarations within internal or private types. `GRID011` checks explicitly thrown exceptions that are not caught locally; it does not infer exceptions from called methods. A full, root-level `<inheritdoc />` satisfies both checks, while selective inheritance with `path` or `select` does not. Generated code is excluded from these analyzer checks. Missing documentation is reported before missing exception details.
+
+The analyzer does not infer whether an arbitrary class is a model, operation, or other specialized type; selecting an applicable specialized folder remains a manual decision.
+
+The analyzer project uses the same built-in style and documentation settings. Its unit tests also run its rules against the analyzer's own source.
+
 For a feature affecting the gRPC API, update:
 
 ```text
@@ -979,6 +1148,7 @@ The normal `build.yml` workflow runs on pushes to `master` when relevant paths c
 ```text
 lib/**
 services/**
+tests/**
 .github/workflows/build.yml
 ```
 
@@ -991,9 +1161,17 @@ The master build:
 5. Generates a version.
 6. Runs `dotnet publish`.
 7. Packages the component.
-8. Creates a GitHub release.
-9. Builds and pushes the Docker image.
-10. Tags the master image as `latest`.
+8. Runs tracked unit-test projects.
+9. Creates a GitHub release.
+10. Builds and pushes the Docker image.
+11. Tags the master image as `latest`.
+
+Unit-test projects are discovered by their `.csproj` paths containing
+`Tests.Unit`, `tests-unit`, `UnitTests`, `unit-tests`, or `Unit.Tests`
+(case-insensitive). If none are tracked, the test stage reports that tests
+were skipped and the pipeline continues. A failing test prevents release,
+image publishing, and deployment. For non-master builds, associated open PRs
+receive an update before publishing and a final build/test/release status.
 
 Component selection can be controlled through commit message markers:
 

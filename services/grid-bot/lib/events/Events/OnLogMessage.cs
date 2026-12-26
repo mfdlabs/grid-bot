@@ -17,8 +17,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Prometheus;
-using Grid.Bot.Metrics;
 
+using Metrics;
 using Utility;
 
 /// <summary>
@@ -28,7 +28,6 @@ public class OnLogMessage
 {
     private readonly IOptionsMonitor<DiscordOptions> _options;
 
-    private DiscordOptions _settings => _options.CurrentValue;
 
 #if DEBUG || DEBUG_LOGGING_IN_PROD
     private readonly IDiscordWebhookAlertManager _discordWebhookAlertManager;
@@ -51,6 +50,8 @@ public class OnLogMessage
         "Connected",
         "Resumed previous session"
     ];
+
+    private DiscordOptions _settings => _options.CurrentValue;
 
 #if DEBUG || DEBUG_LOGGING_IN_PROD
     /// <summary>
@@ -93,6 +94,10 @@ public class OnLogMessage
     /// Invoke the event handler.
     /// </summary>
     /// <param name="message">The <see cref="LogMessage"/></param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// - <paramref name="message"/> cannot be null.
+    /// </exception>
     public Task Invoke(LogMessage message)
     {
         _totalLogMessages.WithLabels(message.Severity.ToString()).Inc();

@@ -1,8 +1,8 @@
 namespace Grid.Bot.Events;
 
-using Discord.WebSocket;
-
 using System.Collections.Generic;
+
+using Discord.WebSocket;
 
 /// <summary>
 /// Factory for creating loggers for users.

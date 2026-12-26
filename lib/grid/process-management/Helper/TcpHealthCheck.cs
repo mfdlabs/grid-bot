@@ -4,6 +4,7 @@ using System.Linq;
 using System.Diagnostics;
 using System.Net.Sockets;
 using System.Threading.Tasks;
+using System.Runtime.Versioning;
 
 /// <summary>
 /// Interface for checking if a TCP port is available.
@@ -48,8 +49,7 @@ internal static class TcpHealthCheck
         return bAvailable;
     }
 
-    
-
+    [SupportedOSPlatform("Windows8.1")]
     public static bool GetProcessByHostnameAndPort(string hostname, int port, out Process process)
     {
         process = null;

@@ -9,6 +9,7 @@ using System.Diagnostics;
 using Newtonsoft.Json;
 
 using Microsoft.Extensions.Logging;
+
 using ClientSettings.Client;
 
 /// <inheritdoc cref="ISettingsFileWriter"/>
@@ -40,16 +41,16 @@ public class SettingsFileWriter : ISettingsFileWriter
         {
             try
             {
-                _Logger.Information(
-                    "Settings file write started; path={0}, attempt={1}, max_attempts={2}",
+                _Logger.LogInformation(
+                    "Settings file write started; path={path}, attempt={attempt}, max_attempts={max_attempts}",
                     filePath,
                     i + 1,
                     _MaxAttempts);
 
                 TryWriteSettingsFile(filePath, fileContents, filePath + ".tmp");
 
-                _Logger.Information(
-                    "Settings file write completed; path={0}, attempts={1}, duration_ms={2}, outcome=success",
+                _Logger.LogInformation(
+                    "Settings file write completed; path={path}, attempts={attempts}, duration_ms={duration_ms}, outcome=success",
                     filePath,
                     i + 1,
                     stopwatch.ElapsedMilliseconds);
@@ -57,8 +58,8 @@ public class SettingsFileWriter : ISettingsFileWriter
             }
             catch (Exception ex)
             {
-                _Logger.Warning(
-                    "Settings file write attempt failed; path={0}, attempt={1}, error_type={2}",
+                _Logger.LogWarning(
+                    "Settings file write attempt failed; path={path}, attempt={attempt}, error_type={error_type}",
                     filePath,
                     i + 1,
                     ex.GetType().Name);
@@ -67,8 +68,11 @@ public class SettingsFileWriter : ISettingsFileWriter
             Thread.Sleep(_SleepIntervalMilliseconds);
         }
 
-        _Logger.Error(
-            $"Settings file write failed; path={filePath}, attempts={_MaxAttempts}, duration_ms={stopwatch.ElapsedMilliseconds}, outcome=failed");
+        _Logger.LogError(
+            "Settings file write failed; path={path}, attempts={attempts}, duration_ms={duration_ms}, outcome=failed",
+            filePath,
+            _MaxAttempts,
+            stopwatch.ElapsedMilliseconds);
         return false;
     }
 
@@ -76,16 +80,16 @@ public class SettingsFileWriter : ISettingsFileWriter
     {
         if (File.Exists(filePath))
         {
-            _Logger.Debug("Settings file replacement started; path={0}, temporary_path={1}", filePath, tempFilePath);
+            _Logger.LogDebug("Settings file replacement started; path={path}, temporary_path={temporary_path}", filePath, tempFilePath);
             File.WriteAllText(tempFilePath, fileContents, Encoding.ASCII);
 
-            _Logger.Debug("Settings file replacement completing; path={0}, temporary_path={1}", filePath, tempFilePath);
+            _Logger.LogDebug("Settings file replacement completing; path={path}, temporary_path={temporary_path}", filePath, tempFilePath);
             File.Replace(tempFilePath, filePath, null, true);
 
             return;
         }
 
-        _Logger.Debug("Settings file creation started; path={0}", filePath);
+        _Logger.LogDebug("Settings file creation started; path={path}", filePath);
 
         File.WriteAllText(filePath, fileContents, Encoding.ASCII);
     }

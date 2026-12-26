@@ -6,38 +6,6 @@ using System.Collections.Generic;
 using System.Collections.Concurrent;
 
 /// <summary>
-/// Represents the policy for an expirable collection.
-/// </summary>
-public enum ExpirationPolicy
-{
-    /// <summary>
-    /// Never renew the collection.
-    /// </summary>
-    NeverRenew,
-
-    /// <summary>
-    /// Renew on each read.
-    /// </summary>
-    RenewOnRead
-}
-
-/// <summary>
-/// Represents the reason for removal.
-/// </summary>
-public enum RemovalReason
-{
-    /// <summary>
-    /// The element expired.
-    /// </summary>
-    Expired,
-
-    /// <summary>
-    /// The element was explicitly removed.
-    /// </summary>
-    ExplicitlyRemoved
-}
-
-/// <summary>
 /// Represents a dictionary with expirable entrys.
 /// </summary>
 /// <typeparam name="TKey">The type of the key.</typeparam>
@@ -177,7 +145,7 @@ public class ExpirableDictionary<TKey, TValue> : IDisposable
     /// <summary>
     /// Remove the specified value from the dictionary.
     /// </summary>
-    /// <param name="key"></param>
+    /// <param name="key">The key to remove.</param>
     /// <returns>The removed value.</returns>
     public TValue Remove(TKey key)
     {
@@ -208,7 +176,7 @@ public class ExpirableDictionary<TKey, TValue> : IDisposable
     /// <summary>
     /// Get the keys of the dictionary.
     /// </summary>
-    /// <returns></returns>
+    /// <returns>The keys of the dictionary.</returns>
     public IEnumerable<TKey> GetKeys()
     {
         var now = DateTime.UtcNow;
@@ -238,7 +206,7 @@ public class ExpirableDictionary<TKey, TValue> : IDisposable
     /// <summary>
     /// Check if the key exists.  Will not extend expiration.
     /// </summary>
-    /// <param name="key"></param>
+    /// <param name="key">The key to check.</param>
     /// <returns>True if the key exists</returns>
     public bool ContainsKey(TKey key) => _Entries.ContainsKey(key);
 

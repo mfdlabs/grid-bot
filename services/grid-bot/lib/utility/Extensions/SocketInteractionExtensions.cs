@@ -29,9 +29,9 @@ public static class SocketInteractionExtensions
     /// <summary>
     /// Gets an <see cref="IGuild"/> for a specific <see cref="SocketInteraction"/>, taking private threads into consideration.
     /// </summary>
-    /// <param name="interaction"></param>
-    /// <param name="client"></param>
-    /// <returns></returns>
+    /// <param name="interaction">The current <see cref="SocketInteraction"/></param>
+    /// <param name="client">The current <see cref="IDiscordClient"/></param>
+    /// <returns>An <see cref="IGuild"/> if found, otherwise <c>null</c>.</returns>
     public static async Task<IGuild> GetGuildAsync(this SocketInteraction interaction, IDiscordClient client)
     {
         if (interaction.GuildId == null) return null;

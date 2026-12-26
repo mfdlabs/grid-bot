@@ -18,6 +18,7 @@ public static class HttpContextExtensions
     /// </summary>
     /// <param name="response">The <see cref="HttpResponse"/></param>
     /// <param name="error">The error message</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
     public static async Task WriteRbxError(this HttpResponse response, string error)
     {
         var errors = new object[1] { new { code = 1, message = error } };

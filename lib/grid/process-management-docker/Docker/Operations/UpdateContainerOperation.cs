@@ -38,7 +38,7 @@ internal class UpdateContainerOperation : DockerOperationBase<GridServerContaine
         }
         catch (Exception ex)
         {
-            Logger.Error("UpdateContainer failed for {0}: {1}", updateParameters, ex);
+            Logger.LogError(ex, "UpdateContainer failed for {update_parameters}", updateParameters);
 
             return (false, null);
         }

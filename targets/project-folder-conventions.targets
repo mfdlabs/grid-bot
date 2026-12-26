@@ -1,0 +1,17 @@
+<Project>
+  <Target Name="CheckProjectFolderConventions" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_ConventionProjectFolder>$([System.IO.Path]::GetFileName('$(MSBuildProjectDirectory)'))</_ConventionProjectFolder>
+      <_ConventionParentFolder Condition="'$(_ConventionProjectFolder)' == 'src'">$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('$(MSBuildProjectDirectory)'))))</_ConventionParentFolder>
+      <_ConventionProjectFolderValid>$([System.Text.RegularExpressions.Regex]::IsMatch('$(_ConventionProjectFolder)', '^[a-z0-9]+(-[a-z0-9]+)*$'))</_ConventionProjectFolderValid>
+      <_ConventionParentFolderValid Condition="'$(_ConventionProjectFolder)' == 'src'">$([System.Text.RegularExpressions.Regex]::IsMatch('$(_ConventionParentFolder)', '^[a-z0-9]+(-[a-z0-9]+)*$'))</_ConventionParentFolderValid>
+    </PropertyGroup>
+
+    <Error Code="GRID003"
+           Text="Project folder '$(_ConventionProjectFolder)' should use kebab-case."
+           Condition="'$(_ConventionProjectFolderValid)' != 'True'" />
+    <Error Code="GRID003"
+           Text="Project folder '$(_ConventionParentFolder)' should use kebab-case."
+           Condition="'$(_ConventionProjectFolder)' == 'src' and '$(_ConventionParentFolderValid)' != 'True'" />
+  </Target>
+</Project>

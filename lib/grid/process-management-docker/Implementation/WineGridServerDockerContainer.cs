@@ -9,6 +9,7 @@ using System.IO;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 using Microsoft.Extensions.Logging;
 
@@ -19,8 +20,20 @@ using Grid.Commands;
 /// <summary>
 /// Represents the Wine Docker implementation of <see cref="GridServerInstanceBase"/>
 /// </summary>
+[SuppressMessage("Style", "GRID006:Match the filename to the type", Justification = "This is the wine implementation of the Grid Server Docker container, file name is different but the type stays the same so that it can be used interchangeably with other implementations.")]
 public sealed class GridServerDockerContainer : GridServerInstanceBase
 {
+    private const string _GridServerLogPath = "/opt/roblox/.wine/dosdevices/c:/users/root/AppData/Local/Roblox";
+    private const string _X11SocketPath = "/tmp/.X11-unix";
+
+    private const int _MillisecondToSecond = 1000;
+
+    private readonly GridServerDockerAuthority _DockerAuthority;
+    private readonly IGridServerDockerSettings _GridServerSettings;
+    private readonly string _GridServerImageName;
+
+    private bool _Disposed;
+
     /// <summary>
     /// The port label.
     /// </summary>
@@ -50,17 +63,6 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
     /// The Grid Server appdata directory.
     /// </summary>
     public const string GridServerClientSettingsPath = "/opt/roblox/rcc_service";
-
-    private const string _GridServerLogPath = "/opt/roblox/.wine/dosdevices/c:/users/root/AppData/Local/Roblox";
-    private const string _X11SocketPath = "/tmp/.X11-unix";
-
-    private const int _MillisecondToSecond = 1000;
-
-    private readonly GridServerDockerAuthority _DockerAuthority;
-    private readonly IGridServerDockerSettings _GridServerSettings;
-    private readonly string _GridServerImageName;
-
-    private bool _Disposed;
 
     /// <inheritdoc cref="GridServerInstanceBase.HasExited"/>
     public override bool HasExited => _DockerAuthority.HasContainerExited(ContainerName).Result;
@@ -113,8 +115,8 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
 
         ContainerName = string.Format("grid-server-{0}-gr", Guid.NewGuid());
 
-        Logger.Information(
-            "Constructing GridServerDockerContainer, ContainerName = {0}, Port = {1}, Version = {2}",
+        Logger.LogInformation(
+            "Constructing GridServerDockerContainer, container_name = {container_name}, port = {port}, version = {version}",
             ContainerName,
             Port,
             Version
@@ -128,19 +130,19 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
     {
         if (!await _DockerAuthority.CheckImageAsync(_GridServerImageName, Version).ConfigureAwait(false))
         {
-            Logger.Information("Pulling container {0}:{1}", _GridServerImageName, Version);
+            Logger.LogInformation("Pulling container {grid_server_image_name}:{version}", _GridServerImageName, Version);
 
             await _DockerAuthority.CreateImageAsync(_GridServerImageName, Version).ConfigureAwait(false);
         }
 
         ContainerID = await _DockerAuthority.CreateContainerAsync(GetCreateContainerParameters()).ConfigureAwait(false);
 
-        Logger.Information("Created a new Container successfully with ID: {0}", ContainerID);
+        Logger.LogInformation("Created a new Container successfully with ID: {container_id}", ContainerID);
 
         if (string.IsNullOrEmpty(ContainerID))
         {
-            Logger.Error(
-                "Failed to Create Container, ContainerName = {0}, Version = {1}",
+            Logger.LogError(
+                "Failed to Create Container, container_name = {container_name}, version = {version}",
                 ContainerName,
                 Version
             );
@@ -163,14 +165,13 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
         }
         catch (Exception ex)
         {
-            var format = string.Format(
-                "Error waiting for Grid Server Service Service to become available. Container Name: {0}, Version: {1}. Exception: {2}",
-                ContainerName,
-                Version,
-                ex
-            );
+            var format = $"Error waiting for Grid Server Service Service to become available. Container Name: {ContainerName}, Version: {Version}. Exception: {ex}";
 
-            Logger.Error(format);
+            Logger.LogError(ex,
+                "Error waiting for Grid Server Service Service to become available. Container Name: {container_name}, Version: {version}",
+                ContainerName,
+                Version
+            );
 
             throw new Exception(format);
         }
@@ -293,7 +294,7 @@ public sealed class GridServerDockerContainer : GridServerInstanceBase
 
         if (!string.IsNullOrEmpty(_GridServerSettings.GridServerApplicationSettingsFileName))
         {
-            Logger.Information("GetCreateContainerParameters. Adding --settingsFile command line option: {0}", _GridServerSettings.GridServerApplicationSettingsFileName);
+            Logger.LogInformation("GetCreateContainerParameters. Adding --settingsFile command line option: {grid_server_application_settings_file_name}", _GridServerSettings.GridServerApplicationSettingsFileName);
 
             containerParameters.AddRange(new[] { "-SettingsFile", _GridServerSettings.GridServerApplicationSettingsFileName });
         }

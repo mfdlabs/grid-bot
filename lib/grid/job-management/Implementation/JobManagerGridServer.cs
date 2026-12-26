@@ -106,13 +106,13 @@ internal class JobManagerGridServer : IJobManagerGridServer
     public virtual double RenewLease(string jobId, double expirationInSeconds)
     {
         var job = new Job(jobId);
-        _logger.Information("RenewLease starting. {0}, expirationInSeconds = {1}", job, expirationInSeconds);
+        _logger.LogInformation("RenewLease starting. {job}, expirationInSeconds = {expiration_in_seconds}", job, expirationInSeconds);
 
         JobManager.RenewLease(job, expirationInSeconds);
 
         using var soap = JobManager.GetJob(job);
         var newExpiration = soap.RenewLease(jobId, expirationInSeconds);
-        _logger.Information("RenewLease completed. {0}, expirationInSeconds = {1}, returned value = {2}", job, expirationInSeconds, newExpiration);
+        _logger.LogInformation("RenewLease completed. {job}, expirationInSeconds = {expiration_in_seconds}, returned value = {new_expiration}", job, expirationInSeconds, newExpiration);
 
         return newExpiration;
     }
@@ -121,7 +121,7 @@ internal class JobManagerGridServer : IJobManagerGridServer
     public virtual void CloseJob(string jobId)
     {
         var job = new Job(jobId);
-        _logger.Information("CloseJob starting. {0}", job);
+        _logger.LogInformation("CloseJob starting. {job}", job);
 
         try
         {
@@ -133,13 +133,13 @@ internal class JobManagerGridServer : IJobManagerGridServer
             JobManager.CloseJob(job, false);
         }
 
-        _logger.Information("CloseJob completed. {0}", job);
+        _logger.LogInformation("CloseJob completed. {job}", job);
     }
 
     /// <inheritdoc cref="IJobManagerGridServer.RunBatchJob(GridJob, ScriptExecution)"/>
     public LuaValue[] RunBatchJob(GridJob gridJob, ScriptExecution script)
     {
-        _logger.Information("RunBatchJob starting. Job ID = {0}", gridJob.id);
+        _logger.LogInformation("RunBatchJob starting. Job ID = {job_id}", gridJob.id);
 
         var job = new Job(gridJob.id);
 
@@ -155,7 +155,7 @@ internal class JobManagerGridServer : IJobManagerGridServer
 
                 JobManager.CloseJob(job, true);
 
-                _logger.Information("RunBatchJob completed. Job ID = {0}, Category = {1}, ExpirationInSeconds = {2}", gridJob.id, gridJob.category, gridJob.expirationInSeconds);
+                _logger.LogInformation("RunBatchJob completed. Job ID = {job_id}, Category = {category}, ExpirationInSeconds = {expiration_in_seconds}", gridJob.id, gridJob.category, gridJob.expirationInSeconds);
 
                 return data;
             }
@@ -164,12 +164,12 @@ internal class JobManagerGridServer : IJobManagerGridServer
         {
             JobManager.CloseJob(job, false);
 
-            _logger.Error(
-                "RunJob failed. Job ID = {0}, Category = {1}, ExpirationInSeconds = {2}, Exception = {3}",
+            _logger.LogError(
+                ex,
+                "RunJob failed. Job ID = {job_id}, Category = {category}, ExpirationInSeconds = {expiration_in_seconds}",
                 gridJob.id,
                 gridJob.category,
-                gridJob.expirationInSeconds,
-                ex
+                gridJob.expirationInSeconds
             );
 
             throw;
@@ -179,7 +179,7 @@ internal class JobManagerGridServer : IJobManagerGridServer
     /// <inheritdoc cref="IJobManagerGridServer.RunBatchJob(GridJob, GridCommand)"/>
     public LuaValue[] RunBatchJob(GridJob gridJob, GridCommand script)
     {
-        _logger.Information("RunBatchJob starting. Job ID = {0}", gridJob.id);
+        _logger.LogInformation("RunBatchJob starting. Job ID = {job_id}", gridJob.id);
 
         var job = new Job(gridJob.id);
 
@@ -195,7 +195,7 @@ internal class JobManagerGridServer : IJobManagerGridServer
 
                 JobManager.CloseJob(job, true);
 
-                _logger.Information("RunBatchJob completed. Job ID = {0}, Category = {1}, ExpirationInSeconds = {2}", gridJob.id, gridJob.category, gridJob.expirationInSeconds);
+                _logger.LogInformation("RunBatchJob completed. Job ID = {job_id}, Category = {category}, ExpirationInSeconds = {expiration_in_seconds}", gridJob.id, gridJob.category, gridJob.expirationInSeconds);
 
                 return data;
             }
@@ -204,12 +204,12 @@ internal class JobManagerGridServer : IJobManagerGridServer
         {
             JobManager.CloseJob(job, false);
 
-            _logger.Error(
-                "RunJob failed. Job ID = {0}, Category = {1}, ExpirationInSeconds = {2}, Exception = {3}",
+            _logger.LogError(
+                ex,
+                "RunJob failed. Job ID = {job_id}, Category = {category}, ExpirationInSeconds = {expiration_in_seconds}",
                 gridJob.id,
                 gridJob.category,
-                gridJob.expirationInSeconds,
-                ex
+                gridJob.expirationInSeconds
             );
 
             throw;

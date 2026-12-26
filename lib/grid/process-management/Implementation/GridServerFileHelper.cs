@@ -2,7 +2,7 @@
 
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 using Microsoft.Win32;
 
@@ -24,6 +24,7 @@ public class GridServerFileHelper : IGridServerFileHelper
     }
 
     /// <inheritdoc cref="IGridServerFileHelper.GetGridServerPath(bool)"/>
+    [SupportedOSPlatform("Windows")]
     public string GetGridServerPath(bool throwIfNoGridServer = true)
     {
         object value;
@@ -42,10 +43,12 @@ public class GridServerFileHelper : IGridServerFileHelper
     }
 
     /// <inheritdoc cref="IGridServerFileHelper.GetFullyQualifiedGridServerPath(bool)"/>
+    [SupportedOSPlatform("Windows")]
     public string GetFullyQualifiedGridServerPath(bool throwIfNoGridServer = true)
         => Path.Combine(GetGridServerPath(throwIfNoGridServer), _Settings.GridServerExecutableName);
 
     /// <inheritdoc cref="IGridServerFileHelper.GetGridServerScriptPath(string, ScriptType, bool, bool)"/>
+    [SupportedOSPlatform("Windows")]
     public string GetGridServerScriptPath(
         string scriptName,
         ScriptType scriptType = ScriptType.InternalScript,
@@ -67,6 +70,7 @@ public class GridServerFileHelper : IGridServerFileHelper
     }
 
     /// <inheritdoc cref="IGridServerFileHelper.GetGridServerPrefixByScriptType(ScriptType, bool)"/>
+    [SupportedOSPlatform("Windows")]
     public string GetGridServerPrefixByScriptType(ScriptType scriptType, bool throwIfNoGridServer = true)
     {
         var prefix = GetGridServerPath(throwIfNoGridServer);

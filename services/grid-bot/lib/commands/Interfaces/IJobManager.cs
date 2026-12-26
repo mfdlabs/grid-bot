@@ -106,7 +106,7 @@ public interface IJobManager
     /// <summary>
     /// Gets the unexpectedly closed game jobs.
     /// </summary>
-    /// <returns></returns>
+    /// <returns>The collection of unexpectedly closed game jobs.</returns>
     IReadOnlyCollection<GameJob> GetUnexpectedExitGameJobs();
 
     /// <summary>

@@ -1,7 +1,9 @@
 ﻿namespace Grid.ProcessManagement.Core;
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 
+[SuppressMessage("Style", "GRID004:Place types in the appropriate folder", Justification = "This is a simple utility class for exponential backoff calculations.")]
 internal static class ExponentialBackoff
 {
     private const uint CeilingForMaxAttempts = 10;
@@ -18,8 +20,11 @@ internal static class ExponentialBackoff
 
         if (attempt > maxAttempts) attempt = maxAttempts;
 
-        var delay = baseDelay.Multiply(Math.Pow(2, attempt - 1));
-        if (delay > maxDelay || delay < TimeSpan.Zero) delay = maxDelay;
+        var multiplier = Math.Pow(2, (double)attempt - 1);
+        var tickCount = (double)baseDelay.Ticks * multiplier;
+        var delay = tickCount <= 0 || tickCount >= maxDelay.Ticks
+            ? maxDelay
+            : TimeSpan.FromTicks((long)tickCount);
 
         var random = nextRandomDouble();
         return jitter switch

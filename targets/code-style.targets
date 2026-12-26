@@ -1,0 +1,20 @@
+<Project>
+  <Import Project="project-folder-conventions.targets" />
+
+  <ItemGroup>
+    <CompilerVisibleProperty Include="MSBuildProjectDirectory" />
+    <CompilerVisibleProperty Include="GridBotProjectAssemblies" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../tools/grid-bot-analyzers/Grid.Bot.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="SetGridBotProjectAssemblies" BeforeTargets="GenerateMSBuildEditorConfigFileCore" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <_GridBotProjectReference Include="@(ReferencePath)" Condition="'%(ReferencePath.ReferenceSourceTarget)' == 'ProjectReference'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <GridBotProjectAssemblies>@(_GridBotProjectReference->'%(Filename)', '|')</GridBotProjectAssemblies>
+    </PropertyGroup>
+  </Target>
+</Project>

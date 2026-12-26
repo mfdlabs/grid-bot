@@ -39,7 +39,7 @@ internal class CreateImageOperation : DockerOperationBase<(string, string), bool
     protected async override Task<(bool, bool)> DoExecuteAsync((string, string) input)
     {
         var config = GetAuthConfig();
-        Logger.Information($"CreateImageAsync. Got Auth Config. Username = {config?.Username}, IdentityToken = {config?.IdentityToken}");
+        Logger.LogInformation("CreateImageAsync. Got Auth Config. Username = {username}, IdentityToken = {identity_token}", config?.Username, config?.IdentityToken);
 
         using (var cts = new CancellationTokenSource(_GridServerSettings.MaxTimeToWaitForImage))
         {
@@ -50,7 +50,7 @@ internal class CreateImageOperation : DockerOperationBase<(string, string), bool
                 Tag = version ?? ""
             };
 
-            Logger.Information($"CreateImageAsync. Requesting CreateImageAsync Grid Server Container Name = {gridServerImageName}, Version = {version}");
+            Logger.LogInformation("CreateImageAsync. Requesting CreateImageAsync Grid Server Container Name = {grid_server_image_name}, Version = {version}", gridServerImageName, version);
 
             await DockerClient.Images.CreateImageAsync(parameters, config, _DockerLogger, cts.Token).ConfigureAwait(false);
         }

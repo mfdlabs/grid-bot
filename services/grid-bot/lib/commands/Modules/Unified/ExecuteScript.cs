@@ -13,8 +13,8 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Diagnostics.CodeAnalysis;
 
 using Discord;
 using Discord.Commands;
@@ -27,13 +27,12 @@ using Loretta.CodeAnalysis.Lua;
 using Newtonsoft.Json;
 
 using Prometheus;
-using Grid.Bot.Metrics;
-using Grid.Bot.Telemetry;
 
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
-using StructuredLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
+using Grid.Bot.Metrics;
+using Grid.Bot.Telemetry;
 
 using Utility;
 using Commands;
@@ -53,14 +52,12 @@ using InteractionSummary = Discord.Interactions.SummaryAttribute;
 using TextCommandModuleBase = Discord.Commands.ModuleBase;
 using InteractionModuleBase = Discord.Interactions.InteractionModuleBase;
 
+
 /// <summary>
 /// Execute scripts within the Grid environment.
 /// </summary>
 public partial class ExecuteScript
 {
-
-
-
     /// <summary>
     /// Represents the metadata returned by the lua-vm script.
     /// </summary>
@@ -88,7 +85,31 @@ public partial class ExecuteScript
         /// The optional logs.
         /// </summary>
         [JsonProperty("logs")]
+#pragma warning disable CS0649 // Field is never assigned to, and will always have its default value
         public string Logs;
+#pragma warning restore CS0649 // Field is never assigned to, and will always have its default value
+    }
+
+
+    /// <summary>
+    /// Holds the outcome of a script execution for metrics. Returns that happen before the script runs are user errors.
+    /// </summary>
+    private sealed class ExecutionRecord
+    {
+        public string Outcome { get; set; } = MetricOutcomes.UserError;
+        public string Source { get; }
+        public string ContextType { get; }
+        public string ScriptExecutionId { get; } = Guid.NewGuid().ToString("N");
+        public string RejectionReason { get; set; }
+        public string ScriptHash { get; set; }
+        public Exception Exception { get; set; }
+        public IDisposable ScriptScope { get; set; }
+
+        public ExecutionRecord(string source, string contextType)
+        {
+            Source = source;
+            ContextType = contextType;
+        }
     }
 
     #region Metrics
@@ -103,15 +124,12 @@ public partial class ExecuteScript
     private const int _maxResultLength = EmbedFieldBuilder.MaxFieldValueLength - 8;
 
 
-    private readonly Microsoft.Extensions.Logging.ILogger<ExecuteScript> _structuredLogger;
+    private readonly ILogger<ExecuteScript> _structuredLogger;
 
     private readonly IOptionsMonitor<GridOptions> _gridOptions;
 
-    private GridOptions _gridSettings => _gridOptions.CurrentValue;
     private readonly IOptionsMonitor<ScriptsOptions> _scriptsOptions;
     private readonly ISettingsWriter _settingsWriter;
-
-    private ScriptsOptions _scriptsSettings => _scriptsOptions.CurrentValue;
 
     private readonly IRateLimiterRegistry _rateLimiterRegistry;
     private readonly IBacktraceUtility _backtraceUtility;
@@ -121,15 +139,6 @@ public partial class ExecuteScript
     private readonly IDiscordWebhookAlertManager _discordWebhookAlertManager;
     private readonly IGridServerFileHelper _gridServerFileHelper;
 
-    [GeneratedRegex(@"```(.*?)\s(.*?)```", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
-    private static partial Regex CodeBlockRegex();
-    [GeneratedRegex("[\"“‘”]", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
-    private static partial Regex QuotesRegex();
-    [GeneratedRegex(@"Execute Script:(\d+): (.+)", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
-    private static partial Regex GridSyntaxErrorRegex();
-    [GeneratedRegex(@"{{(\d{1,2})}}", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
-    private static partial Regex FormatPartRegex();
-
     private readonly ConcurrentBag<string> _scriptHashes = [];
 
     private const string _ErrorConvertingToJson = "Can't convert to JSON";
@@ -138,6 +147,8 @@ public partial class ExecuteScript
     private static readonly Assembly _assembly = Assembly.GetExecutingAssembly();
     private const string _luaVmResource = "Grid.Bot.Resources.LuaVMTemplate.lua";
 
+    private ScriptsOptions _scriptsSettings => _scriptsOptions.CurrentValue;
+    private GridOptions _gridSettings => _gridOptions.CurrentValue;
 
     static ExecuteScript()
     {
@@ -185,7 +196,7 @@ public partial class ExecuteScript
     /// - <paramref name="settingsWriter"/> cannot be null.
     /// </exception>
     public ExecuteScript(
-        Microsoft.Extensions.Logging.ILogger<ExecuteScript> structuredLogger,
+        ILogger<ExecuteScript> structuredLogger,
         IOptionsMonitor<GridOptions> gridOptions,
         IOptionsMonitor<ScriptsOptions> scriptsOptions,
         IRateLimiterRegistry rateLimiterRegistry,
@@ -634,6 +645,8 @@ public partial class ExecuteScript
     /// <param name="context">The unified command context.</param>
     /// <param name="file">The file attachment containing the script, if any.</param>
     /// <param name="script">The script to execute.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="Exception">Rethrows any exception encountered during script execution.</exception>
     public async Task DoExecuteScriptAsync(IUnifiedCommandContext context, IAttachment file = null, string script = "")
     {
         var record = new ExecutionRecord(GetSource(context), GetContextType(context));
@@ -683,27 +696,6 @@ public partial class ExecuteScript
                 record.ScriptScope?.Dispose();
             }
         }
-    }
-
-    /// <summary>
-    /// Holds the outcome of a script execution for metrics. Returns that happen before the script runs are user errors.
-    /// </summary>
-    private sealed class ExecutionRecord
-    {
-        public ExecutionRecord(string source, string contextType)
-        {
-            Source = source;
-            ContextType = contextType;
-        }
-
-        public string Outcome { get; set; } = MetricOutcomes.UserError;
-        public string Source { get; }
-        public string ContextType { get; }
-        public string ScriptExecutionId { get; } = Guid.NewGuid().ToString("N");
-        public string RejectionReason { get; set; }
-        public string ScriptHash { get; set; }
-        public Exception Exception { get; set; }
-        public IDisposable ScriptScope { get; set; }
     }
 
     private async Task DoExecuteScriptCoreAsync(IUnifiedCommandContext context, IAttachment file, string script, ExecutionRecord record)
@@ -780,7 +772,7 @@ public partial class ExecuteScript
 
         var scriptId = Guid.NewGuid().ToString();
         var filesafeScriptId = scriptId.Replace("-", "");
-        var scriptName = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+        var scriptName = OperatingSystem.IsWindowsVersionAtLeast(5, 1, 2600)
             ? _gridServerFileHelper.GetGridServerScriptPath(filesafeScriptId)
             : Path.Combine(
                 _gridSettings.GridServerSharedDirectoryInternalScripts,
@@ -977,7 +969,7 @@ public partial class ExecuteScript
     }
 
     internal static void LogRejected(
-        Microsoft.Extensions.Logging.ILogger logger,
+        ILogger logger,
         string source,
         string contextType,
         string rejectionReason,
@@ -988,7 +980,7 @@ public partial class ExecuteScript
         fields.Add(new("rejection_reason", rejectionReason));
 
         logger.Log(
-            StructuredLogLevel.Warning,
+            LogLevel.Warning,
             Grid.Bot.Observability.LogEventCatalog.ScriptRejected,
             fields,
             null,
@@ -996,13 +988,13 @@ public partial class ExecuteScript
     }
 
     private static void LogRejected(
-        Microsoft.Extensions.Logging.ILogger logger,
+        ILogger logger,
         ExecutionRecord record,
         TimeSpan duration)
         => LogRejected(logger, record.Source, record.ContextType, record.RejectionReason, duration, record.ScriptHash);
 
     internal static void LogFailed(
-        Microsoft.Extensions.Logging.ILogger logger,
+        ILogger logger,
         string source,
         string contextType,
         string outcome,
@@ -1011,7 +1003,7 @@ public partial class ExecuteScript
         string scriptHash = null)
     {
         logger.Log(
-            StructuredLogLevel.Error,
+            LogLevel.Error,
             Grid.Bot.Observability.LogEventCatalog.ScriptFailed,
             CreateLifecycleFields(outcome, source, contextType, duration, scriptHash),
             exception,
@@ -1019,13 +1011,13 @@ public partial class ExecuteScript
     }
 
     private static void LogFailed(
-        Microsoft.Extensions.Logging.ILogger logger,
+        ILogger logger,
         ExecutionRecord record,
         TimeSpan duration)
         => LogFailed(logger, record.Source, record.ContextType, record.Outcome, duration, record.Exception, record.ScriptHash);
 
     internal static void LogCompleted(
-        Microsoft.Extensions.Logging.ILogger logger,
+        ILogger logger,
         string source,
         string contextType,
         string outcome,
@@ -1033,7 +1025,7 @@ public partial class ExecuteScript
         string scriptHash = null)
     {
         logger.Log(
-            StructuredLogLevel.Information,
+            LogLevel.Information,
             Grid.Bot.Observability.LogEventCatalog.ScriptCompleted,
             CreateLifecycleFields(outcome, source, contextType, duration, scriptHash),
             null,
@@ -1062,15 +1054,27 @@ public partial class ExecuteScript
     }
 
     private static void LogCompleted(
-        Microsoft.Extensions.Logging.ILogger logger,
+        ILogger logger,
         ExecutionRecord record,
         TimeSpan duration)
         => LogCompleted(logger, record.Source, record.ContextType, record.Outcome, duration, record.ScriptHash);
-    }
+
+    [GeneratedRegex(@"```(.*?)\s(.*?)```", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex CodeBlockRegex();
+    [GeneratedRegex("[\"“‘”]", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex QuotesRegex();
+    [GeneratedRegex(@"Execute Script:(\d+): (.+)", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex GridSyntaxErrorRegex();
+    [GeneratedRegex(@"{{(\d{1,2})}}", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex FormatPartRegex();
+}
 
 #region MODULE PROXIES
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
+#pragma warning disable GRID004 // Place types in the appropriate folder
+#pragma warning disable GRID005 // Use one type per file
+#pragma warning disable GRID010 // Document public and protected declarations
 
 public class ExecuteScriptTextCommand(ExecuteScript executeScriptCommand) : TextCommandModuleBase
 {
@@ -1109,6 +1113,9 @@ public class ExecuteScriptInteraction(ExecuteScript executeScriptCommand) : Inte
     ) => await _executeScriptCommand.DoExecuteScriptAsync(new UnifiedCommandContext(Context), file).ConfigureAwait(false);
 }
 
+#pragma warning restore GRID010 // Document public and protected declarations
+#pragma warning restore GRID005 // Use one type per file
+#pragma warning restore GRID004 // Place types in the appropriate folder
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 
 #endregion
