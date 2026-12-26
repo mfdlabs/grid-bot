@@ -1,11 +1,5 @@
 namespace Grid.Bot.Extensions;
 
-using System;
-using System.Diagnostics;
-using System.Linq;
-using System.Reflection;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 
 using Discord;
@@ -15,12 +9,10 @@ using Discord.WebSocket;
 using Discord.Interactions;
 
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Console;
-using MILogger = Microsoft.Extensions.Logging.ILogger;
-using MILoggerFactory = Microsoft.Extensions.Logging.ILoggerFactory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Events;
 using Utility;
@@ -28,12 +20,11 @@ using Commands;
 using ClientSettings;
 using UnifiedCommands.Public;
 
-using Grid.Bot.Observability;
 using Grid.JobManagement;
 using Grid.PortManagement;
 using Grid.ProcessManagement;
 
-using EnvironmentProvider = Grid.Bot.EnvironmentDataProvider;
+using Grid.Bot.Observability;
 
 /// <summary>
 /// Extension methods for <see cref="IServiceCollection"/>.
@@ -157,8 +148,8 @@ public static class IServiceCollectionExtensions
                     options.DefaultLoggerFileMaxDirectoryBytes)
                 : NullLoggerProvider.Instance;
         })
-        .AddSingleton<MILogger>(provider =>
-            provider.GetRequiredService<MILoggerFactory>().CreateLogger(nameof(IServiceCollectionExtensions)));
+        .AddSingleton(provider =>
+            provider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(IServiceCollectionExtensions)));
 
         return services;
     }

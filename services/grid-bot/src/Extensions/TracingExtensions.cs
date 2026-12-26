@@ -4,13 +4,13 @@ using System;
 using System.Reflection;
 
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 
 using OpenTelemetry;
 using OpenTelemetry.Trace;
-using OpenTelemetry.Resources;
 using OpenTelemetry.Exporter;
+using OpenTelemetry.Resources;
 
 using Telemetry;
 

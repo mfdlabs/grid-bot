@@ -9,12 +9,13 @@ using Discord.WebSocket;
 using Discord.Interactions;
 
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+
+using Prometheus;
 
 using Events;
 using Utility;
-using Prometheus;
 
 /// <summary>
 /// Extension methods for <see cref="IServiceProvider"/>.
@@ -48,6 +49,7 @@ public static class IServiceProviderExtensions
     /// Adds all needed event handlers for Discord and attempts to start the client.
     /// </summary>
     /// <param name="services">The <see cref="IServiceProvider"/>.</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     public static async Task UseDiscordAsync(this IServiceProvider services)
     {
         var client = services.GetRequiredService<DiscordShardedClient>();

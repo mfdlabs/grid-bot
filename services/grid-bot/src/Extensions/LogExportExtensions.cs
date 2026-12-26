@@ -1,9 +1,9 @@
 namespace Grid.Bot.Extensions;
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Collections.Generic;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -11,23 +11,89 @@ using Microsoft.Extensions.DependencyInjection;
 
 using OpenTelemetry;
 using OpenTelemetry.Logs;
-using OpenTelemetry.Resources;
 using OpenTelemetry.Exporter;
-using Grid.Bot.Observability;
+using OpenTelemetry.Resources;
 
-using MsLogLevel = Microsoft.Extensions.Logging.LogLevel;
+using Grid.Bot.Observability;
 
 /// <summary>
 /// Extension methods for exporting logs over OTLP.
 /// </summary>
 public static class LogExportExtensions
 {
+    private sealed class RedactionProcessor : BaseProcessor<LogRecord>
+    {
+        public override void OnEnd(LogRecord data)
+        {
+            if (data.FormattedMessage is not null)
+                data.FormattedMessage = LogRedaction.RedactText(data.FormattedMessage);
+
+            if (data.Body is string body)
+                data.Body = LogRedaction.RedactText(body);
+
+            if (data.Attributes is not null)
+            {
+                data.Attributes = data.Attributes
+                    .Select(attribute => new KeyValuePair<string, object>(
+                        attribute.Key,
+                        LogRedaction.RedactValue(attribute.Key, attribute.Value)))
+                    .ToArray();
+            }
+
+            if (data.Exception is not null)
+            {
+                var exceptionType = data.Exception.GetType().FullName;
+                data.Exception = null;
+                data.Attributes ??= [];
+                data.Attributes = [.. data.Attributes, new KeyValuePair<string, object>("exception.type", exceptionType)];
+            }
+        }
+    }
+
+    private sealed class ContextProcessor : BaseProcessor<LogRecord>
+    {
+        public override void OnEnd(LogRecord data)
+        {
+            var attributes = data.Attributes is null
+                ? new List<KeyValuePair<string, object>>()
+                : [.. data.Attributes];
+            var context = new Dictionary<string, object>();
+            LogContext.Enrich(context, data.CategoryName ?? "unknown");
+
+            foreach (var attribute in context)
+            {
+                if (attributes.All(existing => existing.Key != attribute.Key))
+                    attributes.Add(new(attribute.Key, attribute.Value));
+            }
+
+            data.Attributes = attributes;
+        }
+    }
+
+    private sealed class StaticOptionsMonitor<T>(T value) : IOptionsMonitor<T>
+        where T : class
+    {
+        private sealed class NoopDisposable : IDisposable
+        {
+            public void Dispose()
+            {
+            }
+        }
+
+        public T CurrentValue { get; } = value;
+
+        public T Get(string name) => CurrentValue;
+
+        public IDisposable OnChange(Action<T, string> listener)
+            => new NoopDisposable();
+    }
+
+    private static OpenTelemetryLoggerProvider _provider;
+
     /// <summary>
     /// Gets the ID unique to this run of the app, attached to every exported log record as <c>session.id</c>.
     /// </summary>
     public static string SessionId { get; } = Guid.NewGuid().ToString("N");
-
-    private static OpenTelemetryLoggerProvider _provider;
 
     /// <summary>
     /// Starts exporting logs when <see cref="TelemetryOptions.LoggingEnabled"/> is set.
@@ -37,6 +103,7 @@ public static class LogExportExtensions
     /// context so that logs can be matched to their trace.
     /// </remarks>
     /// <param name="services">The <see cref="IServiceProvider"/>.</param>
+    /// <exception cref="InvalidOperationException">Thrown if the logger factory is not of the expected type.</exception>
     public static void UseLogExport(this IServiceProvider services)
     {
         var options = services.GetRequiredService<IOptionsMonitor<TelemetryOptions>>().CurrentValue;
@@ -135,74 +202,5 @@ public static class LogExportExtensions
         }
 
         return loggerOptions;
-    }
-
-    private sealed class RedactionProcessor : BaseProcessor<LogRecord>
-    {
-        public override void OnEnd(LogRecord data)
-        {
-            if (data.FormattedMessage is not null)
-                data.FormattedMessage = LogRedaction.RedactText(data.FormattedMessage);
-
-            if (data.Body is string body)
-                data.Body = LogRedaction.RedactText(body);
-
-            if (data.Attributes is not null)
-            {
-                data.Attributes = data.Attributes
-                    .Select(attribute => new KeyValuePair<string, object>(
-                        attribute.Key,
-                        LogRedaction.RedactValue(attribute.Key, attribute.Value)))
-                    .ToArray();
-            }
-
-            if (data.Exception is not null)
-            {
-                var exceptionType = data.Exception.GetType().FullName;
-                data.Exception = null;
-                data.Attributes ??= [];
-                data.Attributes = data.Attributes
-                    .Append(new KeyValuePair<string, object>("exception.type", exceptionType))
-                    .ToArray();
-            }
-        }
-    }
-
-    private sealed class ContextProcessor : BaseProcessor<LogRecord>
-    {
-        public override void OnEnd(LogRecord data)
-        {
-            var attributes = data.Attributes is null
-                ? new List<KeyValuePair<string, object>>()
-                : [.. data.Attributes];
-            var context = new Dictionary<string, object>();
-            LogContext.Enrich(context, data.CategoryName ?? "unknown");
-
-            foreach (var attribute in context)
-            {
-                if (attributes.All(existing => existing.Key != attribute.Key))
-                    attributes.Add(new(attribute.Key, attribute.Value));
-            }
-
-            data.Attributes = attributes;
-        }
-    }
-
-    private sealed class StaticOptionsMonitor<T>(T value) : IOptionsMonitor<T>
-        where T : class
-    {
-        public T CurrentValue { get; } = value;
-
-        public T Get(string name) => CurrentValue;
-
-        public IDisposable OnChange(Action<T, string> listener)
-            => new NoopDisposable();
-
-        private sealed class NoopDisposable : IDisposable
-        {
-            public void Dispose()
-            {
-            }
-        }
     }
 }

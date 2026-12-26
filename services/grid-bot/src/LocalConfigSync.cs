@@ -1,16 +1,14 @@
 namespace Grid.Bot;
 
-using System;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 
 using Extensions;
-using Utility;
 
 /// <summary>
 /// Syncs the Vault secrets with the current options structure from the local configuration.

@@ -1,22 +1,21 @@
 namespace Grid.Bot.Extensions;
 
 using System;
+using System.Text.Json;
 using System.ComponentModel;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Text.Json;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
+using Microsoft.Extensions.DependencyInjection;
 
 using VaultSharp;
 
 using Grid.ProcessManagement;
 using Grid.ProcessManagement.Docker;
-using Grid.Bot.Utility;
+
 using Grid.Bot.Observability;
 
 /// <summary>
