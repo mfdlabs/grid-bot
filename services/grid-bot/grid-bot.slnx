@@ -40,6 +40,7 @@
     <Project Path="../../tests/grid-bot-client-settings-tests-unit/src/Grid.Bot.ClientSettings.Tests.Unit.csproj" />
     <Project Path="../../tests/grid-client-tests-unit/src/Grid.Client.Tests.Unit.csproj" />
     <Project Path="../../tests/grid-commands-tests-unit/src/Grid.Commands.Tests.Unit.csproj" />
+    <Project Path="../../tests/grid-diagnostics-tests-unit/src/Grid.Diagnostics.Tests.Unit.csproj" />
   </Folder>
   <Project Path="../../tools/grid-bot-analyzers/Grid.Bot.Analyzers.csproj" />
   <Project Path="src/Grid.Bot.csproj" />
