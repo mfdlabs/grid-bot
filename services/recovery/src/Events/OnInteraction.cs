@@ -42,6 +42,7 @@ public class OnInteraction(
     /// Invoke the event handler.
     /// </summary>
     /// <param name="interaction">The <see cref="SocketInteraction"/>.</param>
+    /// <returns>A completed task.</returns>
     public async Task Invoke(SocketInteraction interaction)
     {
         if (interaction.User.IsBot) return;

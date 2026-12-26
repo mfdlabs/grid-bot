@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Discord;
 using Discord.WebSocket;
 
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Events;

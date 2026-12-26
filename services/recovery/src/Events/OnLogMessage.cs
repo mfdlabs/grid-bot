@@ -29,6 +29,7 @@ public class OnLogMessage
     /// Initializes the Discord log event handler.
     /// </summary>
     /// <param name="logger">The structured logger.</param>
+    /// <exception cref="ArgumentNullException">Thrown if <paramref name="logger"/> is null.</exception>
     public OnLogMessage(ILogger<OnLogMessage> logger)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -38,6 +39,7 @@ public class OnLogMessage
     /// Invoke the event handler.
     /// </summary>
     /// <param name="message">The <see cref="LogMessage"/></param>
+    /// <returns>A completed task.</returns>
     public Task Invoke(LogMessage message)
     {
         _totalLogMessages.WithLabels(message.Severity.ToString()).Inc();

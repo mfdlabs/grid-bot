@@ -52,6 +52,7 @@ public class OnShardReady(
     /// Invoe the event handler.
     /// </summary>
     /// <param name="shard">The client for the shard.</param>
+    /// <returns>A completed task.</returns>
     public Task Invoke(DiscordSocketClient shard)
     {
         var firstReady = Interlocked.Exchange(ref _readyFlag, 1) == 0;

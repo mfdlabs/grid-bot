@@ -1,7 +1,6 @@
 ﻿namespace Grid.Bot;
 
 using System;
-using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -10,20 +9,21 @@ using System.Threading.Tasks;
 using System.Collections.Generic;
 
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Console;
+using Microsoft.Extensions.DependencyInjection;
 
 using Discord;
 using Discord.WebSocket;
 
 using Grpc.Net.Client;
 
-using V1;
-using Grid.Bot.Observability;
-using Events;
 using Prometheus;
+
+using V1;
+using Events;
+using Observability;
 
 internal static class Runner
 {

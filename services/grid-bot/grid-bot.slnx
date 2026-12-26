@@ -42,8 +42,5 @@
     <Project Path="../../tests/grid-commands-tests-unit/src/Grid.Commands.Tests.Unit.csproj" />
   </Folder>
   <Project Path="../../tools/grid-bot-analyzers/Grid.Bot.Analyzers.csproj" />
-  <Project Path="src/Grid.Bot.csproj">
-    <BuildType Solution="Debug|*" Project="debug" />
-    <BuildType Solution="Release|*" Project="release" />
-  </Project>
+  <Project Path="src/Grid.Bot.csproj" />
 </Solution>

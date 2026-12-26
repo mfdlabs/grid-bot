@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../src/Grid.Bot.Recovery.csproj" />
+    <ProjectReference Include="../../../../../tests/grid-testing/src/Grid.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
