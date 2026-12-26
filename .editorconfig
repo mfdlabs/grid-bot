@@ -128,8 +128,9 @@ dotnet_sort_system_directives_first = true
 # csharp_using_directive_placement = outside_namespace
 
 # # Namespace preferences
-csharp_style_namespace_declarations = file_scoped:warning
-dotnet_diagnostic.IDE0161.severity = warning
+csharp_style_namespace_declarations = file_scoped:error
+dotnet_diagnostic.IDE0161.severity = error
+dotnet_diagnostic.CS1591.severity = error
 
 # # New line preferences
 # csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental = false
@@ -187,15 +188,15 @@ dotnet_diagnostic.IDE0161.severity = warning
 
 # # Naming rules
 
-dotnet_naming_rule.interface_should_be_begins_with_i.severity = warning
+dotnet_naming_rule.interface_should_be_begins_with_i.severity = error
 dotnet_naming_rule.interface_should_be_begins_with_i.symbols = interface
 dotnet_naming_rule.interface_should_be_begins_with_i.style = begins_with_i
 
-dotnet_naming_rule.types_should_be_pascal_case.severity = warning
+dotnet_naming_rule.types_should_be_pascal_case.severity = error
 dotnet_naming_rule.types_should_be_pascal_case.symbols = types
 dotnet_naming_rule.types_should_be_pascal_case.style = pascal_case
 
-dotnet_diagnostic.IDE1006.severity = warning
+dotnet_diagnostic.IDE1006.severity = error
 
 # dotnet_naming_rule.non_field_members_should_be_pascal_case.severity = suggestion
 # dotnet_naming_rule.non_field_members_should_be_pascal_case.symbols = non_field_members

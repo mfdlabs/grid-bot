@@ -21,7 +21,7 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
         "Order using directives by length",
         "Place '{0}' before longer namespace names in its group",
         "Style",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor AliasRule = new(
@@ -29,7 +29,7 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
         "Place using aliases last",
         "Place using aliases after all regular using directives in this scope",
         "Style",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor GroupRule = new(
@@ -37,7 +37,7 @@ public sealed class UsingDirectiveAnalyzer : DiagnosticAnalyzer
         "Group using directives by dependency",
         "{0}",
         "Style",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     /// <inheritdoc />

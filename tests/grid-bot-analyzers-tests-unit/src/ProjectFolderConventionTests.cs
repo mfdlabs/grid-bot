@@ -18,7 +18,7 @@ public sealed class ProjectFolderConventionTests
     /// </summary>
     /// <param name="folder">The project folder name.</param>
     /// <param name="useSrc">Whether the project is placed under src.</param>
-    /// <param name="expectWarning">Whether a warning is expected.</param>
+    /// <param name="expectError">Whether an error is expected.</param>
     /// <returns>A task representing the test.</returns>
     [Theory]
     [InlineData("grid-client", false, false)]
@@ -26,7 +26,7 @@ public sealed class ProjectFolderConventionTests
     [InlineData("grid-client", true, false)]
     [InlineData("Grid.Client", true, true)]
     [InlineData("grid--client", false, true)]
-    public async Task ProjectFolderNamesUseKebabCase(string folder, bool useSrc, bool expectWarning)
+    public async Task ProjectFolderNamesUseKebabCase(string folder, bool useSrc, bool expectError)
     {
         var temporaryRoot = Path.Combine(Path.GetTempPath(), $"grid-bot-folder-test-{Guid.NewGuid():N}");
         try
@@ -65,8 +65,8 @@ public sealed class ProjectFolderConventionTests
             await process.WaitForExitAsync();
             var output = await outputTask + await errorTask;
 
-            Assert.True(process.ExitCode == 0, output);
-            Assert.Equal(expectWarning, output.Contains("GRID003", StringComparison.Ordinal));
+            Assert.True(expectError ? process.ExitCode != 0 : process.ExitCode == 0, output);
+            Assert.Equal(expectError, output.Contains("error GRID003", StringComparison.OrdinalIgnoreCase));
         }
         finally
         {

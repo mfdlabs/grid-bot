@@ -20,7 +20,7 @@ public sealed class TypeFileAnalyzer : DiagnosticAnalyzer
         "Use one type per file",
         "Place '{0}' in its own file",
         "Style",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor FileNameRule = new(
@@ -28,7 +28,7 @@ public sealed class TypeFileAnalyzer : DiagnosticAnalyzer
         "Match the filename to the type",
         "Name the file for '{0}' using {1}",
         "Style",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     /// <inheritdoc />

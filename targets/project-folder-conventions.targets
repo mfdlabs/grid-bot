@@ -7,11 +7,11 @@
       <_ConventionParentFolderValid Condition="'$(_ConventionProjectFolder)' == 'src'">$([System.Text.RegularExpressions.Regex]::IsMatch('$(_ConventionParentFolder)', '^[a-z0-9]+(-[a-z0-9]+)*$'))</_ConventionParentFolderValid>
     </PropertyGroup>
 
-    <Warning Code="GRID003"
-             Text="Project folder '$(_ConventionProjectFolder)' should use kebab-case."
-             Condition="'$(_ConventionProjectFolderValid)' != 'True'" />
-    <Warning Code="GRID003"
-             Text="Project folder '$(_ConventionParentFolder)' should use kebab-case."
-             Condition="'$(_ConventionProjectFolder)' == 'src' and '$(_ConventionParentFolderValid)' != 'True'" />
+    <Error Code="GRID003"
+           Text="Project folder '$(_ConventionProjectFolder)' should use kebab-case."
+           Condition="'$(_ConventionProjectFolderValid)' != 'True'" />
+    <Error Code="GRID003"
+           Text="Project folder '$(_ConventionParentFolder)' should use kebab-case."
+           Condition="'$(_ConventionProjectFolder)' == 'src' and '$(_ConventionParentFolderValid)' != 'True'" />
   </Target>
 </Project>

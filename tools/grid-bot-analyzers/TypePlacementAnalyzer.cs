@@ -19,7 +19,7 @@ public sealed class TypePlacementAnalyzer : DiagnosticAnalyzer
         "Place types in the appropriate folder",
         "Place '{0}' in {1}",
         "Style",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     private static readonly ImmutableArray<string> SpecializedFolders = ImmutableArray.Create(

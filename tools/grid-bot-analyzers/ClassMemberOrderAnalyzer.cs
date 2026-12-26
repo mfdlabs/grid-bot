@@ -18,7 +18,7 @@ public sealed class ClassMemberOrderAnalyzer : DiagnosticAnalyzer
         "Order class members by kind",
         "Place {0} before {1}",
         "Style",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor AccessibilityOrderRule = new(
@@ -26,7 +26,7 @@ public sealed class ClassMemberOrderAnalyzer : DiagnosticAnalyzer
         "Order fields and properties by accessibility",
         "Place {0} {1} before {2} {1}",
         "Style",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     private static readonly string[] MemberKinds = { "nested types", "fields", "properties", "constructors", "methods" };

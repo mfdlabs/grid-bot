@@ -22,7 +22,7 @@ public sealed class DocumentationAnalyzer : DiagnosticAnalyzer
         "Document public and protected declarations",
         "Document '{0}' with {1}",
         "Documentation",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor ExceptionRule = new(
@@ -30,7 +30,7 @@ public sealed class DocumentationAnalyzer : DiagnosticAnalyzer
         "Document explicitly thrown exceptions",
         "Document exception '{0}' thrown by '{1}'",
         "Documentation",
-        DiagnosticSeverity.Warning,
+        DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     /// <inheritdoc />
