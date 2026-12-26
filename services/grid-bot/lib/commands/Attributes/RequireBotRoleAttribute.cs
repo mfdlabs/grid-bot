@@ -18,14 +18,13 @@ using Utility;
 /// <param name="botRole">The <see cref="Utility.BotRole"/>.</param>
 public class RequireBotRoleAttribute(BotRole botRole = BotRole.Privileged) : PreconditionAttribute
 {
+    private const string _permissionDeniedText = "You lack permission to execute this command.";
+
     /// <summary>
     /// The role.
     /// </summary>
     public BotRole BotRole { get; } = botRole;
     
-    private const string _permissionDeniedText = "You lack permission to execute this command.";
-
-
     /// <inheritdoc cref="PreconditionAttribute.CheckPermissionsAsync(ICommandContext, CommandInfo, IServiceProvider)"/>
     public override Task<PreconditionResult> CheckPermissionsAsync(ICommandContext context, CommandInfo commandInfo, IServiceProvider services)
     {

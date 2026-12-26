@@ -3,6 +3,10 @@ namespace Grid.Bot.Events;
 using System;
 using System.Collections.Generic;
 
+using Discord.WebSocket;
+
+using Extensions;
+
 /// <summary>
 /// Implementation of <see cref="IPerUserContextLoggerFactory"/>.
 /// </summary>

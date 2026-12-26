@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
+using System.Diagnostics.CodeAnalysis;
 
 using Discord;
 using Discord.Commands;
@@ -51,6 +52,7 @@ using InteractionSummary = Discord.Interactions.SummaryAttribute;
 using TextCommandModuleBase = Discord.Commands.ModuleBase;
 using InteractionModuleBase = Discord.Interactions.InteractionModuleBase;
 
+
 /// <summary>
 /// Execute scripts within the Grid environment.
 /// </summary>
@@ -83,7 +85,9 @@ public partial class ExecuteScript
         /// The optional logs.
         /// </summary>
         [JsonProperty("logs")]
+#pragma warning disable CS0649 // Field is never assigned to, and will always have its default value
         public string Logs;
+#pragma warning restore CS0649 // Field is never assigned to, and will always have its default value
     }
 
 
