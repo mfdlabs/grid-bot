@@ -65,6 +65,7 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: write
   deployments: write
   pull-requests: write
@@ -371,7 +372,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     outputs:
-      projects-found: ${{ steps.unit-tests.outputs.projects-found }}
+      projects-found: ${{ steps.find-tests.outputs.projects-found }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -383,10 +384,8 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Run unit tests
-        id: unit-tests
-        env:
-          BUILD_CONFIGURATION: ${{ github.event.inputs.build_configuration || 'Release' }}
+      - name: Find unit tests
+        id: find-tests
         shell: bash
         run: |
           projects=()
@@ -405,9 +404,33 @@ jobs:
           fi
 
           echo "projects-found=true" >> "$GITHUB_OUTPUT"
-          for project in "${projects[@]}"; do
-            dotnet test "$project" --configuration "$BUILD_CONFIGURATION"
-          done
+          printf '%s\0' "${projects[@]}" > "$RUNNER_TEMP/unit-test-projects"
+
+      - name: Build unit tests
+        if: ${{ steps.find-tests.outputs.projects-found == 'true' }}
+        env:
+          BUILD_CONFIGURATION: ${{ github.event.inputs.build_configuration || 'Release' }}
+        shell: bash
+        run: |
+          while IFS= read -r -d '' project; do
+            dotnet build "$project" --configuration "$BUILD_CONFIGURATION"
+          done < "$RUNNER_TEMP/unit-test-projects"
+
+      - name: Run unit tests
+        if: ${{ steps.find-tests.outputs.projects-found == 'true' }}
+        env:
+          BUILD_CONFIGURATION: ${{ github.event.inputs.build_configuration || 'Release' }}
+        shell: bash
+        run: |
+          printf '%s%s\n' 'UNIT_TEST_OUTPUT_' 'START'
+          trap "printf '%s%s\n' 'UNIT_TEST_OUTPUT_' 'END'" EXIT
+          while IFS= read -r -d '' project; do
+            echo "Test project: $project"
+            if ! dotnet test "$project" --configuration "$BUILD_CONFIGURATION" --no-build --no-restore --logger "console;verbosity=normal"; then
+              echo "Failed test project: $project"
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/unit-test-projects"
 
   notify-pr-tests:
     name: Notify PR of Build and Tests
@@ -636,6 +659,7 @@ jobs:
           BUILD_COMPONENTS: ${{ needs.build.outputs.components }}
           VERSION: ${{ needs.build.outputs.version }}
           DOCKER_COMMANDS: ${{ needs.build.outputs.docker-commands }}
+          LOGS_TOKEN: ${{ github.token }}
         with:
           github-token: ${{ secrets.DEPLOYER_TOKEN }}
           script: |
@@ -655,6 +679,65 @@ jobs:
               + `- Release: **${process.env.RELEASE_RESULT}**\n`
               + `- Docker: **${docker}**\n\n`
               + `[Workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})\n`;
+
+            if (process.env.BUILD_RESULT === 'failure' || process.env.TEST_RESULT === 'failure') {
+              const isBuildFailure = process.env.BUILD_RESULT === 'failure';
+              const jobName = isBuildFailure ? 'Build Components' : 'Unit Tests';
+              try {
+                const logsGithub = require('@actions/github').getOctokit(process.env.LOGS_TOKEN);
+                const jobs = await logsGithub.paginate(logsGithub.rest.actions.listJobsForWorkflowRunAttempt, {
+                  ...context.repo,
+                  run_id: context.runId,
+                  attempt_number: Number(process.env.GITHUB_RUN_ATTEMPT),
+                  per_page: 100
+                });
+                const job = jobs.find(item => item.name === jobName);
+                if (!job) throw new Error(`Could not find ${jobName} job`);
+
+                const step = isBuildFailure
+                  ? job.steps.find(item => item.conclusion === 'failure')
+                  : job.steps.find(item => item.name === 'Run unit tests' && item.conclusion === 'failure');
+                if (step) {
+                  const stepUrl = `${job.html_url}#step:${step.number}:1`;
+                  commentBody += `\n**${isBuildFailure ? 'Build' : 'Test'} diagnostics:** [${step.name}](${stepUrl})\n`;
+
+                  const response = await logsGithub.rest.actions.downloadJobLogsForWorkflowRun({
+                    ...context.repo, job_id: job.id
+                  });
+                  const log = typeof response.data === 'string'
+                    ? response.data
+                    : Buffer.from(response.data).toString('utf8');
+                  const lines = log.split(/\r?\n/);
+                  let relevantLines;
+                  if (isBuildFailure) {
+                    const start = Date.parse(step.started_at);
+                    const end = Date.parse(step.completed_at) + 1000;
+                    relevantLines = lines.filter(line => {
+                      const time = Date.parse(line.split(' ', 1)[0]);
+                      return time >= start && time < end;
+                    });
+                  } else {
+                    const start = lines.findIndex(line => line.endsWith('UNIT_TEST_OUTPUT_START'));
+                    const end = lines.findIndex((line, index) => index > start && line.endsWith('UNIT_TEST_OUTPUT_END'));
+                    relevantLines = start < 0 ? [] : lines.slice(start + 1, end < 0 ? undefined : end);
+                  }
+                  const excerpt = relevantLines.join('\n').slice(-6000);
+                  if (excerpt) {
+                    const escaped = excerpt.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    commentBody += `<details><summary>Failure output (last 6000 characters)</summary>\n\n<pre>${escaped}</pre>\n</details>\n`;
+                  } else {
+                    commentBody += '\nFailure output was unavailable; see the linked step.\n';
+                  }
+                } else {
+                  commentBody += isBuildFailure
+                    ? '\nNo failed build step was available in the workflow logs.\n'
+                    : '\nTest execution did not start; no test output is available.\n';
+                }
+              } catch (error) {
+                core.warning(`Could not retrieve ${jobName} diagnostics: ${error.message}`);
+                commentBody += `\n${isBuildFailure ? 'Build' : 'Test'} failure output is unavailable; see the workflow run.\n`;
+              }
+            }
 
             const components = JSON.parse(process.env.COMPONENTS || '[]');
             const dockerCommands = JSON.parse(process.env.DOCKER_COMMANDS || '{}');
