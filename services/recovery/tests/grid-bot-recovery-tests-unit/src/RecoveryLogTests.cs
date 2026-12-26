@@ -1,14 +1,14 @@
 namespace Grid.Bot.Recovery.Tests.Unit;
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Generic;
+
+using Xunit;
 
 using Microsoft.Extensions.Logging;
 
 using Grid.Testing;
-
-using Xunit;
 
 /// <summary>
 /// Tests structured recovery service logging.
